@@ -4,8 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { BASE_HOTSPOT_URL, canJoinHotspot, configureBase, getBaseInfo, hotspotPassword, joinHotspot, leaveHotspot, routeToBase } from '../src/lib/base';
 import { getBases, saveBase, type ManagedBase } from '../src/lib/secureStorage';
 import { pickSetupCode } from '../src/lib/baseLocation';
-import { WIFI_CHANGE_NOTE, buildWifiRequest, wifiErrorMessage } from '../src/lib/baseWifi';
+import { wifiChangeNote, buildWifiRequest, wifiErrorMessage } from '../src/lib/baseWifi';
 import { BaseError } from '../src/lib/baseApi';
+import { t } from '../src/i18n';
+import { useLanguage } from '../src/stores/languageStore';
 
 const input =
   'mb-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3.5 text-gray-900 dark:text-gray-50';
@@ -19,6 +21,7 @@ const hint = 'mb-4 text-xs text-gray-500 dark:text-gray-400';
  * with only the Wi-Fi. The Base switches over by itself once the phone has left (wildnetwork-base wnnet.py).
  */
 export default function BaseWifiScreen() {
+  useLanguage();
   const { id, url } = useLocalSearchParams<{ id: string; url?: string }>();
   const [base, setBase] = useState<ManagedBase | null>(null);
   const [ssid, setSsid] = useState('');
@@ -47,18 +50,18 @@ export default function BaseWifiScreen() {
     if (url && (await matches(url, 4000))) return { url, joined: false };
     let joined = false;
     if (autoJoin && b.ssid) {
-      setProgress(`Joining ${b.ssid}`);
+      setProgress(t('wifi.joining', { ssid: b.ssid }));
       const r = await joinHotspot(b.ssid, setupCode);
       if (r === 'connected') {
         routeToBase(true);
         joined = true;
       }
     }
-    setProgress('Looking for the Base');
+    setProgress(t('wifi.looking'));
     if (await matches(BASE_HOTSPOT_URL, 10_000)) return { url: BASE_HOTSPOT_URL, joined };
     const other = await getBaseInfo(BASE_HOTSPOT_URL, 3000).catch(() => null);
-    if (other) throw new BaseError('A different Base answered. Check that you are next to the right one.', 409);
-    throw new BaseError('Could not reach the Base.', 0);
+    if (other) throw new BaseError(t('wifi.otherBase'), 409);
+    throw new BaseError(t('base.unreachable'), 0);
   }
 
   function save() {
@@ -67,10 +70,10 @@ export default function BaseWifiScreen() {
     const req = buildWifiRequest(ssid, psk, base.setupCode, askCode ? code : '');
     if (!req.ok) return setError(req.error);
     const name = req.value.config.wifi!.ssid;
-    Alert.alert('Change the Wi-Fi?', `${base.name} will use ${name} instead of the Wi-Fi it has now. ${WIFI_CHANGE_NOTE}`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('wifi.confirmTitle'), t('wifi.confirm', { base: base.name, ssid: name, note: wifiChangeNote() }), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Change Wi-Fi',
+        text: t('nav.changeWifi'),
         onPress: () =>
           void (async () => {
             setBusy(true);
@@ -78,7 +81,7 @@ export default function BaseWifiScreen() {
             try {
               const at = await reach(base, req.value.code);
               joined = at.joined;
-              setProgress('Saving the new Wi-Fi on the Base');
+              setProgress(t('wifi.saving'));
               const r = await configureBase(at.url, req.value.code, req.value.config);
               const updated: ManagedBase = { ...base, setupCode: req.value.code };
               await saveBase(updated);
@@ -111,24 +114,24 @@ export default function BaseWifiScreen() {
   if (done) {
     return (
       <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">Wi-Fi saved</Text>
-        <Text className="mt-3 text-base text-gray-800 dark:text-gray-100">{base.name} now uses {done.ssid}.</Text>
-        <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">{WIFI_CHANGE_NOTE}</Text>
+        <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">{t('wifi.saved')}</Text>
+        <Text className="mt-3 text-base text-gray-800 dark:text-gray-100">{t('wifi.nowUses', { base: base.name, ssid: done.ssid })}</Text>
+        <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">{wifiChangeNote()}</Text>
         {!autoJoin ? (
           <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-            If this phone is still on {base.ssid || 'the Base’s Wi-Fi'}, switch it back to your usual Wi-Fi in Settings.
+            {t('wifi.switchBack', { ssid: base.ssid || t('wifi.theBaseWifi') })}
           </Text>
         ) : null}
         {done.warnings.length > 0 ? (
           <View className="mt-3 rounded-2xl bg-amber-50 dark:bg-amber-950 p-4" accessibilityRole="alert">
-            <Text className="text-sm font-semibold text-amber-800 dark:text-amber-300">The Base said</Text>
+            <Text className="text-sm font-semibold text-amber-800 dark:text-amber-300">{t('base.said')}</Text>
             {done.warnings.map((w) => (
               <Text key={w} className="mt-1 text-sm text-amber-800 dark:text-amber-300">{w}</Text>
             ))}
           </View>
         ) : null}
         <Pressable accessibilityRole="button" className="mt-6 items-center rounded-2xl bg-green-700 py-3.5 active:opacity-75" onPress={() => router.back()}>
-          <Text className="text-base font-semibold text-white">Done</Text>
+          <Text className="text-base font-semibold text-white">{t('common.done')}</Text>
         </Pressable>
       </ScrollView>
     );
@@ -137,46 +140,46 @@ export default function BaseWifiScreen() {
   const savedCode = pickSetupCode(base.setupCode, askCode ? code : '');
   return (
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">Change Wi-Fi</Text>
-      <Text className="mt-1 mb-4 text-sm text-gray-600 dark:text-gray-300">For {base.name}, for example after moving it.</Text>
+      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">{t('nav.changeWifi')}</Text>
+      <Text className="mt-1 mb-4 text-sm text-gray-600 dark:text-gray-300">{t('wifi.for', { base: base.name })}</Text>
 
       <View className="mb-5 rounded-2xl bg-white dark:bg-gray-900 px-4 py-3">
         <Text className="text-sm text-gray-700 dark:text-gray-200">
-          At a new place the Base cannot find its old Wi-Fi, so about 2 minutes after it is switched on it turns on its own Wi-Fi, {base.ssid || 'Wildlife Network-…'}. Stand next to the Base.
+          {t('wifi.ownWifi', { ssid: base.ssid || 'Wildlife Network-…' })}
         </Text>
         {autoJoin ? (
-          <Text className="mt-2 text-sm text-gray-700 dark:text-gray-200">This phone joins that Wi-Fi by itself when you save, and leaves it afterwards.</Text>
+          <Text className="mt-2 text-sm text-gray-700 dark:text-gray-200">{t('wifi.autoJoin')}</Text>
         ) : (
           <Text className="mt-2 text-sm text-gray-700 dark:text-gray-200">
-            First join {base.ssid || 'the Base’s Wi-Fi'} in this phone’s Wi-Fi settings
-            {savedCode.ok ? <>, password <Text className="font-semibold">{hotspotPassword(savedCode.value)}</Text></> : null}, then come back here.
+            {t('wifi.joinFirst', { ssid: base.ssid || t('wifi.theBaseWifi') })}
+            {savedCode.ok ? <>{` ${t('wifi.passwordIs')} `}<Text className="font-semibold">{hotspotPassword(savedCode.value)}</Text></> : null}
           </Text>
         )}
       </View>
 
-      <Text className={label}>New Wi-Fi name</Text>
-      <TextInput className={input} value={ssid} onChangeText={setSsid} placeholder="Network name" autoCapitalize="none" autoCorrect={false} accessibilityLabel="New Wi-Fi name" />
-      <Text className={label}>Wi-Fi password</Text>
+      <Text className={label}>{t('wifi.newName')}</Text>
+      <TextInput className={input} value={ssid} onChangeText={setSsid} placeholder={t('common.networkName')} autoCapitalize="none" autoCorrect={false} accessibilityLabel={t('wifi.newName')} />
+      <Text className={label}>{t('wifi.password')}</Text>
       <TextInput
         className={input}
         value={psk}
         onChangeText={setPsk}
-        placeholder="Password"
+        placeholder={t('common.password')}
         secureTextEntry={!showPsk}
         autoCapitalize="none"
         autoCorrect={false}
-        accessibilityLabel="Wi-Fi password"
+        accessibilityLabel={t('wifi.password')}
       />
       <Pressable accessibilityRole="button" className="-mt-1 mb-3 self-start" onPress={() => setShowPsk((v) => !v)}>
-        <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{showPsk ? 'Hide password' : 'Show password'}</Text>
+        <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{showPsk ? t('wifi.hide') : t('wifi.show')}</Text>
       </Pressable>
-      <Text className={hint}>The Base keeps one home Wi-Fi: this one replaces the old one. The password is only sent to the Base, never to Wildlife Network, and is not kept on this phone.</Text>
+      <Text className={hint}>{t('wifi.hint')}</Text>
 
       {askCode ? (
         <>
-          <Text className={label}>Setup code</Text>
+          <Text className={label}>{t('common.setupCode')}</Text>
           <TextInput className={input} value={code} onChangeText={setCode} placeholder="ABCD EFGH" autoCapitalize="characters" autoCorrect={false} maxLength={11} />
-          <Text className={hint}>On the label on the Base, and in wildnetwork-setup.txt on its SD card. It stays on this phone and is only sent to the Base.</Text>
+          <Text className={hint}>{t('base.codeOnLabelHint')}</Text>
         </>
       ) : null}
 
@@ -188,7 +191,7 @@ export default function BaseWifiScreen() {
         disabled={busy}
         onPress={save}
       >
-        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-semibold text-white">Save</Text>}
+        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-semibold text-white">{t('common.save')}</Text>}
       </Pressable>
     </ScrollView>
   );

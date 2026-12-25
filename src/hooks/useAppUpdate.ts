@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { checkForUpdate, downloadAndInstall, type UpdateInfo } from '../lib/appUpdate';
+import { t } from '../i18n';
 
 // Check at most once per app session — a launch-time banner, not a poller.
 let checkedThisSession = false;
@@ -37,7 +38,7 @@ export function useAppUpdate(): AppUpdateState {
     try {
       await downloadAndInstall(setProgress);
     } catch {
-      setError('Download failed. Check your connection or open the Releases page.');
+      setError(t('update.failed'));
     } finally {
       setInstalling(false);
     }

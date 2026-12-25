@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BaseError } from '../src/lib/baseApi';
 import {
-  LOCATION_CHANGE_NOTE,
+  locationChangeNote,
   buildLocationRequest,
   formatLocation,
   locationErrorMessage,
@@ -84,7 +84,7 @@ describe('Location change messages', () => {
 
   it('has no em dashes in what it shows', () => {
     const shown = [
-      LOCATION_CHANGE_NOTE,
+      locationChangeNote(),
       locationErrorMessage(new BaseError('x', 403)).message,
       locationErrorMessage(new BaseError('x', 0)).message,
       parseLocation('', '').ok ? '' : (parseLocation('', '') as { error: string }).error,

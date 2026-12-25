@@ -3,7 +3,9 @@ import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import Constants from 'expo-constants';
 import { afterRun, getShareState, saveShareState, shareOnce, EMPTY_STATE, type ShareState } from '../lib/phoneShare';
 import { getPhoneLocation } from '../lib/phoneLocation';
+import { formatLocale, isText, t } from '../i18n';
 import { ago } from '../lib/baseHealth';
+import { useLanguage } from '../stores/languageStore';
 
 interface Props {
   stationId: string;
@@ -16,8 +18,9 @@ interface Props {
   onChange?: (s: ShareState) => void;
 }
 
-/** "Share from this phone" for a BirdNET-Go station: turn on, see what was sent, send now, stop. */
+/** t('phone.share') for a BirdNET-Go station: turn on, see what was sent, send now, stop. */
 export default function PhoneShare({ stationId, stationName, hostUrl, apiKey, deviceId, register, onChange }: Props) {
+  useLanguage();
   const [state, setState] = useState<ShareState>(EMPTY_STATE);
   const [busy, setBusy] = useState<'on' | 'now' | 'place' | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -42,7 +45,7 @@ export default function PhoneShare({ stationId, stationName, hostUrl, apiKey, de
     const r = await shareOnce({ hostUrl, apiKey: key, deviceId: dev, stationName, appVersion: Constants.expoConfig?.version ?? '0.0.0' }, s);
     const next = afterRun(s, r);
     await update(next);
-    setNote(r.ok ? (r.sent ? `Sent ${r.sent.toLocaleString()} detections.` : 'Up to date: no new detections to send.') : null);
+    setNote(r.ok ? (r.sent ? t('phone.sent', { count: r.sent, formatted: r.sent.toLocaleString(formatLocale()) }) : t('phone.upToDate')) : null);
   }
 
   async function turnOn() {
@@ -74,7 +77,7 @@ export default function PhoneShare({ stationId, stationName, hostUrl, apiKey, de
       await update(next);
       if (apiKey && deviceId) await run(next, apiKey, deviceId);
     } else {
-      setNote(loc.ok ? 'Only an approximate area was found. Stand next to the station with location on, and try again.' : `${loc.error}.`);
+      setNote(loc.ok ? t('phone.onlyApprox') : `${loc.error}.`);
     }
     setBusy(null);
   }
@@ -87,43 +90,41 @@ export default function PhoneShare({ stationId, stationName, hostUrl, apiKey, de
     return (
       <View className="mb-6">
         <Pressable accessibilityRole="button" className={primary} disabled={busy != null} onPress={() => void turnOn()}>
-          {busy === 'on' ? <ActivityIndicator color="#fff" /> : <Text className="text-sm font-semibold text-white">Share from this phone</Text>}
+          {busy === 'on' ? <ActivityIndicator color="#fff" /> : <Text className="text-sm font-semibold text-white">{t('phone.share')}</Text>}
         </Pressable>
         <Text className="px-1 text-xs text-gray-500 dark:text-gray-400">
-          Nothing to install on the station. BirdEcho sends new detections whenever this phone is on the same Wi-Fi as
-          {` ${stationName}`} and you open the app, starting with the last 7 days. Detections below 70% confidence, or
-          marked wrong in BirdNET-Go, are not sent. The location is rounded to about 1 km.
+          {t('phone.intro', { station: stationName })}
         </Text>
       </View>
     );
   }
 
-  const placeProblem = state.problem?.includes('where it is');
+  const placeProblem = isText(state.problem ?? undefined, 'phoneShare.noLocation');
   return (
     <View className="mb-6">
       <View className={card}>
-        <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">Sharing from this phone</Text>
+        <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">{t('phone.sharing')}</Text>
         <Text className="mt-1 text-sm text-gray-600 dark:text-gray-300">
           {state.sent > 0
-            ? `${state.sent.toLocaleString()} detections sent so far${state.lastSent ? `, last ${ago(state.lastSent)}` : ''}.`
-            : 'Nothing sent yet.'}
+            ? `${t('phone.sentSoFar', { count: state.sent, formatted: state.sent.toLocaleString(formatLocale()) })}${state.lastSent ? `, ${t('phone.last', { ago: ago(state.lastSent) })}` : ''}.`
+            : t('phone.nothing')}
         </Text>
         <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          Sends when this phone is on the same Wi-Fi as the station and you open BirdEcho, at most every 10 minutes.
+          {t('phone.when')}
         </Text>
         {state.problem ? <Text className="mt-2 text-sm text-amber-700 dark:text-amber-300">{state.problem}</Text> : null}
         {note ? <Text className="mt-2 text-sm text-green-700 dark:text-green-300">{note}</Text> : null}
       </View>
       {placeProblem ? (
         <Pressable accessibilityRole="button" className={primary} disabled={busy != null} onPress={() => void takePhonePlace()}>
-          {busy === 'place' ? <ActivityIndicator color="#fff" /> : <Text className="text-sm font-semibold text-white">Use this phone’s location for the station</Text>}
+          {busy === 'place' ? <ActivityIndicator color="#fff" /> : <Text className="text-sm font-semibold text-white">{t('phone.useLocation')}</Text>}
         </Pressable>
       ) : null}
       <Pressable accessibilityRole="button" className={secondary} disabled={busy != null} onPress={() => void sendNow()}>
-        {busy === 'now' ? <ActivityIndicator color="#347F57" /> : <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Send now</Text>}
+        {busy === 'now' ? <ActivityIndicator color="#347F57" /> : <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('phone.sendNow')}</Text>}
       </Pressable>
       <Pressable accessibilityRole="button" className="items-center py-2" disabled={busy != null} onPress={() => void update({ ...state, on: false })}>
-        <Text className="text-sm font-semibold text-red-600 dark:text-red-300">Stop sharing from this phone</Text>
+        <Text className="text-sm font-semibold text-red-600 dark:text-red-300">{t('phone.stop')}</Text>
       </Pressable>
     </View>
   );

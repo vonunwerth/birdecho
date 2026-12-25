@@ -5,8 +5,11 @@ import { useApiAdapter } from '../../src/hooks/useApiAdapter';
 import { useFavoritesStore } from '../../src/stores/favoritesStore';
 import SpeciesRow, { SPECIES_ROW_HEIGHT } from '../../src/components/SpeciesRow';
 import type { Species } from '../../src/types/birdweather';
+import { t } from '../../src/i18n';
+import { useLanguage } from '../../src/stores/languageStore';
 
 export default function FavoritesScreen() {
+  useLanguage();
   const adapter = useApiAdapter();
   const speciesIds = useFavoritesStore((s) => s.speciesIds);
 
@@ -33,7 +36,7 @@ export default function FavoritesScreen() {
         ListEmptyComponent={() => (
           <View className="flex-1 items-center justify-center py-24 px-8">
             <Text className="text-center text-gray-400 dark:text-gray-500">
-              No favorites yet. Star a species to see it here.
+              {t('favorites.empty')}
             </Text>
           </View>
         )}

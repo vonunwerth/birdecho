@@ -15,12 +15,14 @@ import { useRareStore } from '../src/stores/rareStore';
 import { initSentry, captureException } from '../src/lib/sentry';
 import { QUERY_CACHE_STORAGE_KEY } from '../src/lib/queryCache';
 import { chrome } from '../src/theme/colors';
+import { useLanguage, useLanguageStore } from '../src/stores/languageStore';
 import { StatusBar } from 'expo-status-bar';
 import { AppState } from 'react-native';
 import { flushOutbox } from '../src/lib/outbox';
 import Constants from 'expo-constants';
 import { sharePhoneStations } from '../src/lib/phoneShare';
 import { getWildNetworkDevice, getWildNetworkKey } from '../src/lib/secureStorage';
+import { t } from '../src/i18n';
 
 /** BirdNET-Go stations shared from this phone: new detections go to Wildlife Network when the station is in reach. */
 function shareFromPhone() {
@@ -63,6 +65,15 @@ export default function RootLayout() {
   const hydrateRare = useRareStore((s) => s.hydrate);
   const themeMode = useThemeStore((s) => s.mode);
   const { colorScheme, setColorScheme } = useColorScheme();
+  const hydrateLanguage = useLanguageStore((s) => s.hydrate);
+  const language = useLanguage();
+  const shownLanguage = useRef(language);
+  // BirdWeather names species in the requested language, so cached answers are fetched again.
+  useEffect(() => {
+    if (shownLanguage.current === language) return;
+    shownLanguage.current = language;
+    void queryClient.invalidateQueries();
+  }, [language]);
   const hydrated = useRef(false);
   const [stationsReady, setStationsReady] = useState(false);
   const activeStation = useStationStore(
@@ -97,9 +108,10 @@ export default function RootLayout() {
       .catch(captureException);
     hydrateFavorites().catch(captureException);
     hydrateTheme().catch(captureException);
+    hydrateLanguage().catch(captureException);
     hydrateSettings().catch(captureException);
     hydrateRare().catch(captureException);
-  }, [hydrateStation, hydrateFavorites, hydrateTheme, hydrateSettings, hydrateRare]);
+  }, [hydrateStation, hydrateFavorites, hydrateTheme, hydrateSettings, hydrateRare, hydrateLanguage]);
 
   // Keep the Wear OS app pointed at the active station. Waits for hydration so
   // the empty pre-hydrate state is never mistaken for "no station".
@@ -148,18 +160,18 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ title: 'BirdEcho', headerShown: false, statusBarStyle: 'light' }} />
         <Stack.Screen name="(tabs)" options={{ title: 'BirdEcho', headerShown: false }} />
-        <Stack.Screen name="connect" options={{ title: 'Connect station', presentation: 'modal' }} />
-        <Stack.Screen name="onboarding" options={{ title: 'Add a device' }} />
-        <Stack.Screen name="add-base" options={{ title: 'Wildlife Network Base' }} />
-        <Stack.Screen name="add-diy" options={{ title: 'My own device' }} />
-        <Stack.Screen name="wn-species/[name]" options={{ title: 'Species' }} />
-        <Stack.Screen name="base/[id]" options={{ title: 'Base' }} />
-        <Stack.Screen name="base-location" options={{ title: 'Change location' }} />
-        <Stack.Screen name="base-name" options={{ title: 'Change name' }} />
-        <Stack.Screen name="base-wifi" options={{ title: 'Change Wi-Fi' }} />
-        <Stack.Screen name="record/[id]" options={{ title: 'Sighting' }} />
-        <Stack.Screen name="species/[id]" options={{ title: 'Species' }} />
-        <Stack.Screen name="wildnetwork" options={{ title: 'Wildlife Network' }} />
+        <Stack.Screen name="connect" options={{ title: t('nav.connectStation'), presentation: 'modal' }} />
+        <Stack.Screen name="onboarding" options={{ title: t('common.addDevice') }} />
+        <Stack.Screen name="add-base" options={{ title: t('common.wildNetworkBase') }} />
+        <Stack.Screen name="add-diy" options={{ title: t('nav.myDevice') }} />
+        <Stack.Screen name="wn-species/[name]" options={{ title: t('common.species') }} />
+        <Stack.Screen name="base/[id]" options={{ title: t('nav.base') }} />
+        <Stack.Screen name="base-location" options={{ title: t('nav.changeLocation') }} />
+        <Stack.Screen name="base-name" options={{ title: t('nav.changeName') }} />
+        <Stack.Screen name="base-wifi" options={{ title: t('nav.changeWifi') }} />
+        <Stack.Screen name="record/[id]" options={{ title: t('nav.sighting') }} />
+        <Stack.Screen name="species/[id]" options={{ title: t('common.species') }} />
+        <Stack.Screen name="wildnetwork" options={{ title: t('common.wildNetwork') }} />
       </Stack>
     </PersistQueryClientProvider>
   );

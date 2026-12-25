@@ -4,7 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { configureBase, getBaseInfo, type BaseInfo } from '../src/lib/base';
 import { getBases, saveBase, type ManagedBase } from '../src/lib/secureStorage';
 import { getPhoneLocation } from '../src/lib/phoneLocation';
-import { LOCATION_CHANGE_NOTE, buildLocationRequest, formatLocation, locationErrorMessage, pickSetupCode } from '../src/lib/baseLocation';
+import { locationChangeNote, buildLocationRequest, formatLocation, locationErrorMessage, pickSetupCode } from '../src/lib/baseLocation';
+import { t } from '../src/i18n';
+import { useLanguage } from '../src/stores/languageStore';
 
 const input =
   'mb-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3.5 text-gray-900 dark:text-gray-50';
@@ -17,6 +19,7 @@ const hint = 'mb-4 text-xs text-gray-500 dark:text-gray-400';
  * BirdNET-Go and restarts both.
  */
 export default function BaseLocationScreen() {
+  useLanguage();
   const { id, url } = useLocalSearchParams<{ id: string; url: string }>();
   const [base, setBase] = useState<ManagedBase | null>(null);
   const [info, setInfo] = useState<BaseInfo | null>(null);
@@ -43,7 +46,7 @@ export default function BaseLocationScreen() {
     if (!base || !url) return;
     void getBaseInfo(url, 5000)
       .then((i) => {
-        if (i.hardwareId !== base.hardwareId) return setError('A different Base answered at this address. Go back and check again.');
+        if (i.hardwareId !== base.hardwareId) return setError(t('base.otherAnswered'));
         setInfo(i);
       })
       .catch((e) => setError(locationErrorMessage(e).message));
@@ -66,10 +69,10 @@ export default function BaseLocationScreen() {
     const req = buildLocationRequest(lat, lon, base.setupCode, askCode ? code : '');
     if (!req.ok) return setError(req.error);
     const { latitude, longitude } = req.value.config;
-    Alert.alert('Change the location?', `${base.name} moves to ${latitude}, ${longitude}. ${LOCATION_CHANGE_NOTE}`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('location.confirmTitle'), t('location.confirm', { name: base.name, latitude: latitude!, longitude: longitude!, note: locationChangeNote() }), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Change location',
+        text: t('nav.changeLocation'),
         onPress: () =>
           void (async () => {
             setBusy(true);
@@ -102,21 +105,21 @@ export default function BaseLocationScreen() {
   if (done) {
     return (
       <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">Location changed</Text>
+        <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">{t('location.changed')}</Text>
         <Text className="mt-3 text-base text-gray-800 dark:text-gray-100">
-          {base.name} now uses {formatLocation(base.latitude, base.longitude)}. It restarts its recorder, which takes about a minute.
+          {t('location.nowUses', { name: base.name, location: formatLocation(base.latitude, base.longitude) })}
         </Text>
-        <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">{LOCATION_CHANGE_NOTE}</Text>
+        <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">{locationChangeNote()}</Text>
         {done.warnings.length + done.notes.length > 0 ? (
           <View className="mt-3 rounded-2xl bg-amber-50 dark:bg-amber-950 p-4" accessibilityRole="alert">
-            <Text className="text-sm font-semibold text-amber-800 dark:text-amber-300">The Base said</Text>
+            <Text className="text-sm font-semibold text-amber-800 dark:text-amber-300">{t('base.said')}</Text>
             {[...done.warnings, ...done.notes].map((w) => (
               <Text key={w} className="mt-1 text-sm text-amber-800 dark:text-amber-300">{w}</Text>
             ))}
           </View>
         ) : null}
         <Pressable accessibilityRole="button" className="mt-6 items-center rounded-2xl bg-green-700 py-3.5 active:opacity-75" onPress={() => router.back()}>
-          <Text className="text-base font-semibold text-white">Done</Text>
+          <Text className="text-base font-semibold text-white">{t('common.done')}</Text>
         </Pressable>
       </ScrollView>
     );
@@ -124,11 +127,11 @@ export default function BaseLocationScreen() {
 
   return (
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">Change location</Text>
-      <Text className="mt-1 mb-5 text-sm text-gray-600 dark:text-gray-300">For {base.name} after it was moved.</Text>
+      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">{t('nav.changeLocation')}</Text>
+      <Text className="mt-1 mb-5 text-sm text-gray-600 dark:text-gray-300">{t('location.for', { name: base.name })}</Text>
 
       <View className="mb-5 rounded-2xl bg-white dark:bg-gray-900 px-4 py-3">
-        <Text className="text-sm text-gray-600 dark:text-gray-300">Location on the Base now</Text>
+        <Text className="text-sm text-gray-600 dark:text-gray-300">{t('location.current')}</Text>
         {info ? (
           <Text className="mt-1 text-base font-medium text-gray-900 dark:text-gray-50">{formatLocation(info.latitude, info.longitude)}</Text>
         ) : error ? null : (
@@ -136,24 +139,24 @@ export default function BaseLocationScreen() {
         )}
       </View>
 
-      <Text className={label}>New location</Text>
+      <Text className={label}>{t('location.new')}</Text>
       <Pressable accessibilityRole="button" className="mb-3 items-center rounded-2xl border border-green-700 dark:border-green-400 py-3 active:opacity-75" disabled={locating} onPress={() => void fillFromPhone()}>
-        {locating ? <ActivityIndicator color="#347F57" /> : <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Use this phone&apos;s location</Text>}
+        {locating ? <ActivityIndicator color="#347F57" /> : <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('common.usePhoneLocation')}</Text>}
       </Pressable>
       <View className="flex-row gap-3">
-        <TextInput className={`flex-1 ${input}`} value={lat} onChangeText={setLat} placeholder="Latitude, e.g. 13.08" keyboardType="numbers-and-punctuation" accessibilityLabel="Latitude" />
-        <TextInput className={`flex-1 ${input}`} value={lon} onChangeText={setLon} placeholder="Longitude, e.g. 80.27" keyboardType="numbers-and-punctuation" accessibilityLabel="Longitude" />
+        <TextInput className={`flex-1 ${input}`} value={lat} onChangeText={setLat} placeholder={t('common.latPlaceholder')} keyboardType="numbers-and-punctuation" accessibilityLabel={t('common.latitude')} />
+        <TextInput className={`flex-1 ${input}`} value={lon} onChangeText={setLon} placeholder={t('common.lonPlaceholder')} keyboardType="numbers-and-punctuation" accessibilityLabel={t('common.longitude')} />
       </View>
       <Text className={hint}>
         {locNote ??
-          'Stand next to the Base and use this phone’s location, or type where it stands now. Only a position rounded to about 1 km is sent to the Base and shared.'}
+          t('location.hint')}
       </Text>
 
       {askCode ? (
         <>
-          <Text className={label}>Setup code</Text>
+          <Text className={label}>{t('common.setupCode')}</Text>
           <TextInput className={input} value={code} onChangeText={setCode} placeholder="ABCD EFGH" autoCapitalize="characters" autoCorrect={false} maxLength={11} />
-          <Text className={hint}>On the label on the Base, and in wildnetwork-setup.txt on its SD card. It stays on this phone and is only sent to the Base.</Text>
+          <Text className={hint}>{t('base.codeOnLabelHint')}</Text>
         </>
       ) : null}
 
@@ -164,7 +167,7 @@ export default function BaseLocationScreen() {
         disabled={busy || !info}
         onPress={save}
       >
-        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-semibold text-white">Save</Text>}
+        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-semibold text-white">{t('common.save')}</Text>}
       </Pressable>
     </ScrollView>
   );

@@ -18,6 +18,8 @@ import React from 'react';
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BirdStationWidget } from './widgets/BirdStationWidget';
+import { applyLanguage } from './i18n';
+import { loadLanguagePreference } from './i18n/storage';
 
 // ─── Shared data key ────────────────────────────────────────────────────────
 
@@ -38,7 +40,7 @@ export interface WidgetData {
 
 const DEFAULT_WIDGET_DATA: WidgetData = {
   stationName: 'BirdEcho',
-  lastSpecies: 'No detections yet',
+  lastSpecies: '',
   lastTimestamp: '',
   detectionCount: 0,
 };
@@ -80,6 +82,8 @@ export async function getWidgetData(): Promise<WidgetData> {
 
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
   const { widgetAction, renderWidget } = props;
+  // The task runs without the app: apply the saved language first.
+  applyLanguage(await loadLanguagePreference());
 
   switch (widgetAction) {
     case 'WIDGET_ADDED':

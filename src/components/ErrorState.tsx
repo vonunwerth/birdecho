@@ -1,6 +1,8 @@
 import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { ApiError } from '../lib/apiClient';
+import { t } from '../i18n';
+import { useLanguage } from '../stores/languageStore';
 
 interface Props {
   error: Error | null;
@@ -9,7 +11,8 @@ interface Props {
   subject?: string;
 }
 
-export default function ErrorState({ error, onRetry, subject = 'data' }: Props) {
+export default function ErrorState({ error, onRetry, subject = t('error.subject.data') }: Props) {
+  useLanguage();
   const isAuth = error instanceof ApiError && error.isAuthError;
 
   if (isAuth) {
@@ -17,16 +20,16 @@ export default function ErrorState({ error, onRetry, subject = 'data' }: Props) 
       <View className="flex-1 items-center justify-center bg-white gap-4 px-8">
         <Text className="text-4xl">🔑</Text>
         <Text className="text-center text-base font-semibold text-gray-800">
-          Your token has expired or is no longer valid.
+          {t('error.tokenExpired')}
         </Text>
         <Text className="text-center text-sm text-gray-500">
-          Reconnect your station to continue.
+          {t('error.reconnectHint')}
         </Text>
         <Pressable
           className="mt-2 rounded-2xl bg-green-700 px-6 py-3 active:opacity-75"
           onPress={() => router.replace('/onboarding')}
         >
-          <Text className="font-semibold text-white">Reconnect station</Text>
+          <Text className="font-semibold text-white">{t('error.reconnect')}</Text>
         </Pressable>
       </View>
     );
@@ -35,13 +38,13 @@ export default function ErrorState({ error, onRetry, subject = 'data' }: Props) 
   return (
     <View className="flex-1 items-center justify-center bg-white gap-4 px-6">
       <Text className="text-center text-base text-gray-600">
-        Could not load {subject}. Check your connection and try again.
+        {t('error.couldNotLoad', { subject })}
       </Text>
       <Pressable
         className="rounded-2xl bg-green-700 px-6 py-3 active:opacity-75"
         onPress={onRetry}
       >
-        <Text className="font-semibold text-white">Retry</Text>
+        <Text className="font-semibold text-white">{t('error.retry')}</Text>
       </Pressable>
     </View>
   );

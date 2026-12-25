@@ -17,7 +17,7 @@ import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
 
-const REPO = 'arunrajiah/birdecho';
+const REPO = 'vonunwerth/birdecho';
 const RELEASES_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const APK_URL = `https://github.com/${REPO}/releases/latest/download/birdecho.apk`;
 export const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;

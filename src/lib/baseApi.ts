@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Wildlife Network Base: setup-code and Wi-Fi name helpers and the Base's local API (no native code, so it
  * runs under the Node test runner). Contract: wildnetwork-base/base/wnbase.py, wildnetwork/docs/BASE-FIELD-APP.md.
@@ -73,14 +74,14 @@ async function call<T>(base: string, path: string, init: RequestInit = {}, timeo
     const res = await fetch(`${base.replace(/\/$/, '')}${path}`, { ...init, signal: ctrl.signal });
     const body = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (!res.ok) {
-      if (res.status === 403) throw new BaseError('The setup code is not right. Check the label on the Base.', 403);
-      if (res.status === 429) throw new BaseError('Too many wrong setup codes. Wait 10 minutes, then try again.', 429);
-      throw new BaseError(body.error ?? `The Base answered with an error (${res.status}).`, res.status);
+      if (res.status === 403) throw new BaseError(t('baseApi.badCode'), 403);
+      if (res.status === 429) throw new BaseError(t('baseApi.tooMany'), 429);
+      throw new BaseError(body.error ?? t('baseApi.status', { status: res.status }), res.status);
     }
     return body;
   } catch (e) {
     if (e instanceof BaseError) throw e;
-    throw new BaseError('Could not reach the Base. Stay close to it and check that you are on its Wi-Fi.');
+    throw new BaseError(t('baseApi.unreachable'));
   } finally {
     clearTimeout(timer);
   }

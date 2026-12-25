@@ -16,6 +16,7 @@ import {
   type SessionKeys,
 } from './bleFrame';
 import { SetupCodeError } from './pickup';
+import { t } from '../i18n';
 
 export interface BleLink {
   write(data: Uint8Array): Promise<void>;
@@ -76,16 +77,16 @@ export class BleSession {
   /** Prove the setup code (it is never sent) and check the Base knows it too. */
   async signIn(code: string): Promise<void> {
     const hello = await this.request({ op: 'hello', cid: this.cid });
-    if (hello.error === 'busy') throw new BleBusyError('Another phone is connected to this Base by Bluetooth. Try again in 2 minutes, or use Wi-Fi.');
-    if (hello.error || typeof hello.nonce !== 'string') throw new Error(String(hello.error ?? 'The Base did not answer as expected.'));
+    if (hello.error === 'busy') throw new BleBusyError(t('ble.busy'));
+    if (hello.error || typeof hello.nonce !== 'string') throw new Error(String(hello.error ?? t('ble.unexpected')));
     const mine = this.opts.random(16);
     const keys = sessionKeys(code, fromHex(hello.nonce), mine);
     this.trying = keys;
     try {
       const res = await this.request({ op: 'auth', nonce: toHex(mine), mac: toHex(keys.phone) });
-      if (res.error) throw new SetupCodeError(`The Base did not accept the setup code (${String(res.error)}).`);
+      if (res.error) throw new SetupCodeError(t('ble.codeRejected', { error: String(res.error) }));
       if (typeof res.mac !== 'string' || !equal(fromHex(res.mac), keys.base)) {
-        throw new SetupCodeError('This Bluetooth device does not know this Base\'s setup code.');
+        throw new SetupCodeError(t('ble.unknownCode'));
       }
       this.keys = keys;
     } finally {
@@ -101,7 +102,7 @@ export class BleSession {
   }
 
   private async callNow(op: string, extra: Msg): Promise<Msg> {
-    if (!this.keys) throw new Error('Not signed in to the Base.');
+    if (!this.keys) throw new Error(t('ble.notSignedIn'));
     const res = await this.request({ op, ...extra });
     if (typeof res.error === 'string') {
       if (res.status === 403 || res.status === 429) throw new SetupCodeError(res.error);
@@ -114,14 +115,14 @@ export class BleSession {
   async close(): Promise<void> {
     if (this.keys) await this.link.write(encodeRequest({ op: 'bye' })).catch(() => undefined);
     this.stop();
-    this.fail(new Error('Bluetooth connection closed.'));
+    this.fail(new Error(t('ble.closed')));
     await this.link.close().catch(() => undefined);
   }
 
   // ─── Requests and frames ─────────────────────────────────────────────────────
 
   private request(req: Msg): Promise<Msg> {
-    if (this.pending) return Promise.reject(new Error('One request at a time.'));
+    if (this.pending) return Promise.reject(new Error(t('ble.oneRequest')));
     return new Promise<Msg>((resolve, reject) => {
       this.pending = { resolve, reject, part: null, timer: null, resends: 0 };
       this.arm();
@@ -147,7 +148,7 @@ export class BleSession {
       void this.link.write(encodeRequest({ op: 'resend', msg: p.part.msgno, from: missing })).catch(() => undefined);
       return;
     }
-    this.fail(new BleTimeoutError('The Base stopped answering over Bluetooth. Stand closer and try again, or use Wi-Fi.'));
+    this.fail(new BleTimeoutError(t('ble.timeout')));
   }
 
   private fail(e: Error): void {

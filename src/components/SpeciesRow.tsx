@@ -4,7 +4,9 @@ import { remoteImage } from '../lib/remoteImage';
 import { router } from 'expo-router';
 import type { Species } from '../types/birdweather';
 import { useRareStore } from '../stores/rareStore';
+import { formatLocale } from '../i18n';
 import RareBadge from './RareBadge';
+import { useLanguage } from '../stores/languageStore';
 
 // M-5: Bundled local asset — no external network call for placeholder images.
 const PLACEHOLDER = require('../../assets/icon.png') as number;
@@ -13,6 +15,7 @@ const PLACEHOLDER = require('../../assets/icon.png') as number;
 export const SPECIES_ROW_HEIGHT = 80;
 
 export default function SpeciesRow({ species }: { species: Species }) {
+  useLanguage();
   const [imgFailed, setImgFailed] = useState(false);
   // Rarity is user-defined (issue #24): badge shows only for species the user
   // has marked rare on the detail screen.
@@ -46,7 +49,7 @@ export default function SpeciesRow({ species }: { species: Species }) {
       {species.count > 0 ? (
         <View className="rounded-full bg-gray-100 dark:bg-gray-800 px-2.5 py-1">
           <Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">
-            {species.count.toLocaleString()}
+            {species.count.toLocaleString(formatLocale())}
           </Text>
         </View>
       ) : null}

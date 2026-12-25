@@ -1,5 +1,6 @@
 import { getToken } from './secureStorage';
 import { deviceLanguage } from './locale';
+import { t } from '../i18n';
 
 const BASE_URL = 'https://app.birdweather.com/api/v1';
 
@@ -45,7 +46,7 @@ export async function apiFetch<T>(
   try {
     response = await fetch(url, { ...init, headers });
   } catch {
-    throw new Error('Could not reach BirdWeather — check your internet connection and try again.');
+    throw new Error(t('api.birdweatherUnreachable'));
   }
 
   if (!response.ok) {
@@ -62,7 +63,7 @@ export async function apiFetch<T>(
   // L-3: Guard against captive portals or CDN HTML error pages.
   const ct = response.headers.get('content-type') ?? '';
   if (!ct.includes('application/json')) {
-    throw new ApiError(response.status, 'Unexpected response from BirdWeather — is the API reachable?');
+    throw new ApiError(response.status, t('api.birdweatherUnexpected'));
   }
 
   return response.json() as Promise<T>;

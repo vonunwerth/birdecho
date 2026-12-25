@@ -3,7 +3,7 @@
 // - swaps native-only modules for stubs so adapters can run under Node
 // - lets bundled images be required (Metro turns them into asset ids)
 import { registerHooks } from 'node:module';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve as resolvePath } from 'node:path';
 
@@ -24,6 +24,13 @@ globalThis.require ??= (id) => {
 };
 
 registerHooks({
+  // Metro imports JSON as a module; Node wants import attributes, so hand it the translations as one.
+  load(url, context, nextLoad) {
+    if (url.includes('/i18n/locales/') && url.endsWith('.json')) {
+      return { format: 'module', source: `export default ${readFileSync(fileURLToPath(url), 'utf8')}`, shortCircuit: true };
+    }
+    return nextLoad(url, context);
+  },
   resolve(specifier, context, nextResolve) {
     if (PACKAGE_STUBS[specifier]) return { url: PACKAGE_STUBS[specifier], shortCircuit: true };
     if (specifier.startsWith('.') && context.parentURL?.startsWith('file:')) {

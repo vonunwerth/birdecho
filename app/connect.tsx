@@ -8,12 +8,15 @@ import { pingBirdNetGo } from '../src/api/adapters/birdnetgo';
 import { getBaseInfo } from '../src/lib/baseApi';
 import { baseApiUrlFor } from '../src/lib/baseStation';
 import { pingBirdNetPi } from '../src/api/adapters/birdnetpi';
+import { t } from '../src/i18n';
+import { useLanguage } from '../src/stores/languageStore';
 
 type Mode = 'birdweather' | 'birdnetgo' | 'birdnetpi';
 
 const MODES: Mode[] = ['birdweather', 'birdnetgo', 'birdnetpi'];
 
 export default function ConnectScreen() {
+  useLanguage();
   // Opened from the "What do you have?" chooser with ?type=..., the type is fixed and the toggle hidden.
   const { type } = useLocalSearchParams<{ type?: string }>();
   const fixedMode = MODES.includes(type as Mode) ? (type as Mode) : null;
@@ -50,16 +53,16 @@ export default function ConnectScreen() {
   }
 
   function validateBirdWeather(): string | null {
-    if (!token.trim()) return 'Token is required.';
-    if (!stationId.trim()) return 'Station ID is required.';
-    if (!/^\d+$/.test(stationId.trim())) return 'Station ID must be a number (e.g. 12345).';
+    if (!token.trim()) return t('connect.tokenRequired');
+    if (!stationId.trim()) return t('connect.idRequired');
+    if (!/^\d+$/.test(stationId.trim())) return t('connect.idNumber');
     return null;
   }
 
   function validateHostUrl(): string | null {
     const url = hostUrl.trim();
-    if (!url) return 'Host URL is required.';
-    if (!/^https?:\/\/.+/.test(url)) return 'Host URL must start with http:// or https://';
+    if (!url) return t('connect.urlRequired');
+    if (!/^https?:\/\/.+/.test(url)) return t('connect.urlScheme');
     return null;
   }
 
@@ -82,16 +85,16 @@ export default function ConnectScreen() {
     } catch (e) {
       if (e instanceof Error) {
         if (/API error 40[13]/.test(e.message)) {
-          setError('Invalid token. Check your BirdWeather API token and try again.');
+          setError(t('connect.badToken'));
         } else if (/API error 404/.test(e.message)) {
-          setError('Station not found. Check your station ID and try again.');
+          setError(t('connect.notFound'));
         } else if (e.message.startsWith('API error')) {
-          setError('The station returned an error. Please try again later.');
+          setError(t('connect.serverError'));
         } else {
-          setError('Network error. Check your internet connection and try again.');
+          setError(t('connect.networkError'));
         }
       } else {
-        setError('Could not connect. Check your token and station ID.');
+        setError(t('connect.failed'));
       }
     } finally {
       setLoading(false);
@@ -109,13 +112,13 @@ export default function ConnectScreen() {
       const api = baseApiUrlFor(hostUrl.trim());
       const info = api ? await getBaseInfo(api, 3000).catch(() => null) : null;
       const baseId = info?.model === 'wildnetwork-base' ? info.hardwareId : undefined;
-      await connectBirdNetGo(hostUrl.trim(), name.trim() || info?.name || nodeName || 'BirdNET-Go station', baseId);
+      await connectBirdNetGo(hostUrl.trim(), name.trim() || info?.name || nodeName || t('connect.goName'), baseId);
       onConnected();
     } catch (e) {
       setError(
         e instanceof Error
           ? e.message
-          : 'Could not reach BirdNET-Go station. Check the URL and your network.',
+          : t('connect.goUnreachable'),
       );
     } finally {
       setLoading(false);
@@ -129,7 +132,7 @@ export default function ConnectScreen() {
       await connectDemo();
       onConnected();
     } catch {
-      setError('Could not start the demo. Please try again.');
+      setError(t('connect.demoFailed'));
     } finally {
       setLoading(false);
     }
@@ -142,13 +145,13 @@ export default function ConnectScreen() {
     setError(null);
     try {
       await pingBirdNetPi(hostUrl.trim());
-      await connectBirdNetPi(hostUrl.trim(), name.trim() || 'BirdNET-Pi station');
+      await connectBirdNetPi(hostUrl.trim(), name.trim() || t('connect.piName'));
       onConnected();
     } catch (e) {
       setError(
         e instanceof Error
           ? e.message
-          : 'Could not reach BirdNET-Pi station. Check the URL and your network.',
+          : t('connect.piUnreachable'),
       );
     } finally {
       setLoading(false);
@@ -172,8 +175,8 @@ export default function ConnectScreen() {
     >
       <Text className="mb-6 text-[28px] font-bold text-gray-900 dark:text-gray-50">
         {fixedMode
-          ? `Connect your ${fixedMode === 'birdweather' ? 'BirdWeather station' : fixedMode === 'birdnetgo' ? 'BirdNET-Go' : 'BirdNET-Pi'}`
-          : isFirstStation ? 'Connect your station' : 'Add a station'}
+          ? t('connect.connectYour', { device: fixedMode === 'birdweather' ? t('onboarding.birdweather') : fixedMode === 'birdnetgo' ? 'BirdNET-Go' : 'BirdNET-Pi' })
+          : isFirstStation ? t('common.connectYourStation') : t('connect.addStation')}
       </Text>
 
       {/* Mode toggle (three options), hidden when the chooser already picked one */}
@@ -203,55 +206,53 @@ export default function ConnectScreen() {
 
       {mode === 'birdweather' ? (
         <>
-          <Text className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Station token</Text>
+          <Text className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t('connect.token')}</Text>
           <TextInput
             className="mb-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3.5 text-gray-900 dark:text-gray-50"
             value={token}
             onChangeText={setTokenValue}
-            placeholder="Your BirdWeather API token"
+            placeholder={t('connect.tokenPlaceholder')}
             autoCapitalize="none"
             autoCorrect={false}
             secureTextEntry
           />
 
-          <Text className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Station ID</Text>
+          <Text className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t('connect.stationId')}</Text>
           <TextInput
             className="mb-2 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3.5 text-gray-900 dark:text-gray-50"
             value={stationId}
             onChangeText={setStationId}
-            placeholder="e.g. 12345"
+            placeholder={t('connect.idPlaceholder')}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="numeric"
           />
           <Text className="mb-6 text-xs text-gray-400">
-            Find your token and station ID at app.birdweather.com, under Account settings.
-            Requires an internet connection (unlike BirdNET-Go / BirdNET-Pi which connect over your local network).
+            {t('connect.tokenHint')}
           </Text>
           <View className="mb-6 rounded-2xl bg-white dark:bg-gray-900 p-4">
             <Text className="text-sm text-gray-700 dark:text-gray-200">
-              BirdWeather stations are already on the Wildlife Network map as anonymous counts. Do not also install
-              wdx-agent on the same station, or its detections are counted twice.
+              {t('connect.alreadyOnMap')}
             </Text>
             <Pressable className="mt-2" accessibilityRole="link" onPress={() => void Linking.openURL(`${WILDNETWORK_BASE}/stations/join`)}>
               <Text className="text-sm font-semibold text-green-700 dark:text-green-300">
-                Optional: show your station by name on Wildlife Network
+                {t('connect.showByName')}
               </Text>
             </Pressable>
           </View>
         </>
       ) : (
         <>
-          <Text className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">Station name</Text>
+          <Text className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t('connect.stationName')}</Text>
           <TextInput
             className="mb-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3.5 text-gray-900 dark:text-gray-50"
             value={name}
             onChangeText={setName}
-            placeholder={mode === 'birdnetgo' ? 'e.g. Back garden' : 'e.g. Balcony Pi'}
+            placeholder={mode === 'birdnetgo' ? t('connect.goNamePlaceholder') : t('connect.piNamePlaceholder')}
             maxLength={60}
           />
           <Text className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">
-            {mode === 'birdnetgo' ? 'BirdNET-Go host URL' : 'BirdNET-Pi host URL'}
+            {mode === 'birdnetgo' ? t('connect.goUrl') : t('connect.piUrl')}
           </Text>
           <TextInput
             className="mb-2 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3.5 text-gray-900 dark:text-gray-50"
@@ -266,8 +267,8 @@ export default function ConnectScreen() {
           />
           <Text className="mb-6 text-xs text-gray-400">
             {mode === 'birdnetgo'
-              ? 'Enter the local URL of your BirdNET-Go instance. Plain HTTP is supported. No token required: read-only API access is public by default.'
-              : 'Enter the local URL of your BirdNET-Pi (usually http://birdnetpi.local or http://192.168.x.x). No token required: the detection pages are public by default.'}
+              ? t('connect.goUrlHint')
+              : t('connect.piUrlHint')}
           </Text>
         </>
       )}
@@ -282,7 +283,7 @@ export default function ConnectScreen() {
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text className="text-base font-semibold text-white">Connect</Text>
+          <Text className="text-base font-semibold text-white">{t('connect.connect')}</Text>
         )}
       </Pressable>
 
@@ -291,7 +292,7 @@ export default function ConnectScreen() {
       {fixedMode ? null : <>
       <View className="my-6 flex-row items-center">
         <View className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />
-        <Text className="mx-3 text-xs text-gray-400">or</Text>
+        <Text className="mx-3 text-xs text-gray-400">{t('connect.or')}</Text>
         <View className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />
       </View>
 
@@ -300,10 +301,10 @@ export default function ConnectScreen() {
         onPress={handleTryDemo}
         disabled={loading}
       >
-        <Text className="text-base font-semibold text-green-700 dark:text-green-300">Try a demo station</Text>
+        <Text className="text-base font-semibold text-green-700 dark:text-green-300">{t('connect.tryDemo')}</Text>
       </Pressable>
       <Text className="mt-2 text-center text-xs text-gray-400">
-        Explore BirdEcho with sample data, no station needed.
+        {t('connect.demoHint')}
       </Text>
       </>}
     </ScrollView>

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Offline data pickup from a Wildlife Network Base that has no 4G or Wi-Fi (wildnetwork-base README, "Data
  * pickup"): the phone joins the Base's hotspot, takes batches from GET /api/detections, stores each one on the
@@ -79,7 +80,7 @@ export async function runPickup(deps: PickupDeps): Promise<PickupResult> {
         await deps.store(events);
       } catch (e) {
         // Not stored, so not acknowledged: the Base keeps the batch.
-        return { ...progress, done: false, error: new StoreError(e instanceof Error ? e.message : 'Could not save on this phone.') };
+        return { ...progress, done: false, error: new StoreError(e instanceof Error ? e.message : t('pickup.saveFailed')) };
       }
     }
     try {
@@ -96,7 +97,7 @@ export async function runPickup(deps: PickupDeps): Promise<PickupResult> {
     progress.collected += events.length;
     deps.onProgress?.({ ...progress });
   }
-  return { ...progress, done: false, error: new Error('Stopped after a very large number of batches. Tap Collect again to go on.') };
+  return { ...progress, done: false, error: new Error(t('pickup.tooMany')) };
 }
 
 // ─── Outbox ───────────────────────────────────────────────────────────────────

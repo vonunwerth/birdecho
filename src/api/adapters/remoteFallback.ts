@@ -2,6 +2,7 @@ import type { StationAdapter } from '../adapter';
 import type { Detection, Species, Stats } from '../../types/birdweather';
 import { getBaseDeployments, getBases } from '../../lib/secureStorage';
 import { fetchStationFeed, resolveDeployment } from '../../lib/remoteFeed';
+import { t } from '../../i18n';
 
 /** How far back the out-of-reach Species and Stats tabs look on Wildlife Network. */
 export const FALLBACK_DAYS = 14;
@@ -74,7 +75,7 @@ export function withRemoteFallback(local: StationAdapter, baseId: string, f: typ
       const base = (await getBases()).find((b) => b.hardwareId === baseId) ?? null;
       const remembered = (await getBaseDeployments())[baseId];
       const deployment = remembered ?? (await resolveDeployment(base, [], f));
-      if (!deployment) throw new Error('This Base has not sent anything to Wildlife Network yet.');
+      if (!deployment) throw new Error(t('api.baseNothingYet'));
       const from = new Date(Date.now() - FALLBACK_DAYS * 86_400_000).toISOString();
       return fetchStationFeed(deployment, { from, apiKey: base?.apiKey, limit: FALLBACK_LIMIT }, f);
     })();
@@ -119,7 +120,7 @@ export function withRemoteFallback(local: StationAdapter, baseId: string, f: typ
     fetchSpecies: (id) =>
       orRemote(() => local.fetchSpecies(id), (r) => {
         const s = speciesFrom(r.filter((x) => x.scientificName === id || x.speciesId === id), 1)[0];
-        if (!s) throw new Error('Not seen in the last two weeks.');
+        if (!s) throw new Error(t('api.notSeen'));
         return s;
       }),
     fetchRecordsForSpecies: (id, limit) =>

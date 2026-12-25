@@ -14,6 +14,8 @@ import { useMemo, useRef } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import MapView, { Marker, Callout, type Region } from 'react-native-maps';
 import type { SavedStation } from '../types/station';
+import { t } from '../i18n';
+import { useLanguage } from '../stores/languageStore';
 
 export type MappableStation = SavedStation & { latitude: number; longitude: number };
 
@@ -68,6 +70,7 @@ function StationCallout({
   onSwitch: () => void;
   onOpenMaps: () => void;
 }) {
+  useLanguage();
   return (
     <Callout onPress={() => {}} tooltip={false} style={{ width: 200 }}>
       <View style={{ padding: 10, gap: 6 }}>
@@ -75,7 +78,7 @@ function StationCallout({
           {station.stationName}
         </Text>
         <Text style={{ fontSize: 12, color: '#7A766B' }}>
-          {station.baseId ? 'Wildlife Network Base' : (CONNECTION_BADGE[station.connectionType] ?? station.connectionType)}
+          {station.baseId ? t('common.wildNetworkBase') : (CONNECTION_BADGE[station.connectionType] ?? station.connectionType)}
         </Text>
 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
@@ -90,7 +93,7 @@ function StationCallout({
                 alignItems: 'center',
               }}
             >
-              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Switch</Text>
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{t('map.switch')}</Text>
             </Pressable>
           ) : (
             <View
@@ -102,7 +105,7 @@ function StationCallout({
                 alignItems: 'center',
               }}
             >
-              <Text style={{ color: '#1D5339', fontSize: 12, fontWeight: '600' }}>Active</Text>
+              <Text style={{ color: '#1D5339', fontSize: 12, fontWeight: '600' }}>{t('map.active')}</Text>
             </View>
           )}
 
@@ -117,7 +120,7 @@ function StationCallout({
               alignItems: 'center',
             }}
           >
-            <Text style={{ color: '#3F433C', fontSize: 12, fontWeight: '600' }}>Maps ↗</Text>
+            <Text style={{ color: '#3F433C', fontSize: 12, fontWeight: '600' }}>{t('map.maps')}</Text>
           </Pressable>
         </View>
       </View>
@@ -138,6 +141,7 @@ export default function StationMap({
   onSwitch: (id: string) => void;
   onOpenMaps: (station: MappableStation) => void;
 }) {
+  useLanguage();
   const mapRef = useRef<MapView>(null);
 
   const initialRegion = useMemo(
@@ -195,11 +199,11 @@ export default function StationMap({
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#1D5339' }} />
-            <Text style={{ fontSize: 12, color: '#3F433C' }}>Active station</Text>
+            <Text style={{ fontSize: 12, color: '#3F433C' }}>{t('map.activeStation')}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#78716C' }} />
-            <Text style={{ fontSize: 12, color: '#3F433C' }}>Other stations</Text>
+            <Text style={{ fontSize: 12, color: '#3F433C' }}>{t('map.otherStations')}</Text>
           </View>
         </View>
       )}

@@ -4,6 +4,8 @@ import { remoteImage } from '../lib/remoteImage';
 import { router } from 'expo-router';
 import type { Detection } from '../types/birdweather';
 import { formatTime } from '../lib/formatDate';
+import { t } from '../i18n';
+import { useLanguage } from '../stores/languageStore';
 
 // M-5: Use a bundled local asset instead of fetching from placehold.co (third-party, leaks IP).
 const PLACEHOLDER = require('../../assets/icon.png') as number;
@@ -25,6 +27,7 @@ interface Props {
 }
 
 export default function RecordCard({ record, timezone }: Props) {
+  useLanguage();
   const [imgFailed, setImgFailed] = useState(false);
   // FlashList recycles cards; reset on image change (see SpeciesRow).
   useEffect(() => setImgFailed(false), [record.imageUrl]);
@@ -34,7 +37,7 @@ export default function RecordCard({ record, timezone }: Props) {
       className="mx-4 my-1 flex-row items-center gap-3 rounded-2xl bg-white dark:bg-gray-900 p-3 active:opacity-80"
       // A detection read from Wildlife Network has no recording here: it plays only on the station's Wi-Fi.
       disabled={record.remote}
-      accessibilityHint={record.remote ? 'From Wildlife Network. The recording plays only on the same Wi-Fi as the station.' : undefined}
+      accessibilityHint={record.remote ? t('record.remoteHint') : undefined}
       onPress={() => router.push({ pathname: '/record/[id]', params: { id: record.id } })}
     >
       <Image
@@ -49,7 +52,7 @@ export default function RecordCard({ record, timezone }: Props) {
         </Text>
         {record.remote ? (
           <Text className="mt-0.5 text-xs text-gray-500 dark:text-gray-400" numberOfLines={1}>
-            From Wildlife Network
+            {t('record.remote')}
           </Text>
         ) : (
           <Text className="mt-0.5 text-xs italic text-gray-500 dark:text-gray-400" numberOfLines={1}>

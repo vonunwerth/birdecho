@@ -6,6 +6,7 @@
  * Pi then sends the full detection stream (see wildnetwork /api/v1/devices).
  */
 import type { ConnectionType } from '../types/station';
+import { formatLocale, t } from '../i18n';
 
 export const WILDNETWORK_BASE = 'https://wlnw.org';
 export const WILDNETWORK_CONTRIBUTE_URL = `${WILDNETWORK_BASE}/contribute`;
@@ -49,18 +50,18 @@ export async function registerDevice(d: {
       body: JSON.stringify({ ...d, name }),
     });
   } catch {
-    throw new Error('Could not reach Wildlife Network. Check that the phone has internet.');
+    throw new Error(t('wn.noInternet'));
   }
   const body = (await res.json().catch(() => ({}))) as Partial<RegisteredDevice> & { error?: string };
-  if (res.status === 429) throw new Error('Too many devices registered from this network today. Try again tomorrow.');
-  if (!res.ok || !body.apiKey || !body.deviceId) throw new Error(body.error ?? `Registration failed (HTTP ${res.status}).`);
+  if (res.status === 429) throw new Error(t('wn.tooManyDevices'));
+  if (!res.ok || !body.apiKey || !body.deviceId) throw new Error(body.error ?? t('wn.registrationFailed', { status: res.status }));
   return body as RegisteredDevice;
 }
 
 /** Register a BirdNET-Pi or BirdNET-Go station; its key and device id go into the wdx-agent install command. */
 export async function registerWithWildNetwork(name: string, type: ConnectionType): Promise<{ apiKey: string; deviceId: string }> {
   const source = wildNetworkSource(type);
-  if (!source) throw new Error('This station type cannot send to Wildlife Network.');
+  if (!source) throw new Error(t('wn.unsupportedType'));
   const d = await registerDevice({ name: name || 'BirdEcho station', model: source, source });
   return { apiKey: d.apiKey, deviceId: d.deviceId };
 }
@@ -71,10 +72,10 @@ export async function registerWithWildNetwork(name: string, type: ConnectionType
  */
 export async function fetchLastReport(deviceId: string, f: typeof fetch = fetch): Promise<Date | null> {
   const res = await f(`${WILDNETWORK_BASE}/api/v1/devices`);
-  if (!res.ok) throw new Error(`Wildlife Network said ${res.status}.`);
+  if (!res.ok) throw new Error(t('wn.status', { status: res.status }));
   const j = (await res.json()) as { devices?: { id: string; lastReport?: string | null }[] };
-  const t = j.devices?.find((d) => d.id === deviceId)?.lastReport;
-  return t ? new Date(t) : null;
+  const last = j.devices?.find((d) => d.id === deviceId)?.lastReport;
+  return last ? new Date(last) : null;
 }
 
 /** The phone's approximate area from its IP address (whole degrees, about 100 km), or null. */
@@ -175,7 +176,7 @@ export function speciesUrl(scientificName: string): string {
 export function formatWeek(week: string | null): string | null {
   if (!week) return null;
   const d = new Date(`${week}T00:00:00Z`);
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return d.toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 /** Name, plain-language summary and photo for one species (WN /api/v1/species/:name and /api/v1/media). */
@@ -208,8 +209,8 @@ export async function fetchSpeciesSummary(scientificName: string): Promise<Speci
  */
 export async function subscribeAlert(d: { email: string; species: string; place: string }, f: typeof fetch = fetch): Promise<string> {
   const email = d.email.trim(), place = d.place.trim();
-  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) throw new Error('Please enter a valid email address.');
-  if (place.length < 2) throw new Error('Please enter a town or city.');
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) throw new Error(t('wn.badEmail'));
+  if (place.length < 2) throw new Error(t('wn.badTown'));
   let res: Response;
   try {
     res = await f(`${WILDNETWORK_BASE}/api/v1/alerts`, {
@@ -218,9 +219,9 @@ export async function subscribeAlert(d: { email: string; species: string; place:
       body: JSON.stringify({ action: 'subscribe', email, species: d.species, place }),
     });
   } catch {
-    throw new Error('Wildlife Network is not reachable right now. Please try again later.');
+    throw new Error(t('wn.tryLater'));
   }
   const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-  if (!res.ok) throw new Error(body.error ?? `Wildlife Network said ${res.status}.`);
-  return body.message ?? 'Almost done: check your inbox and confirm.';
+  if (!res.ok) throw new Error(body.error ?? t('wn.status', { status: res.status }));
+  return body.message ?? t('wn.confirmInbox');
 }

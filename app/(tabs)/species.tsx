@@ -5,8 +5,11 @@ import { useStationStore } from '../../src/stores/stationStore';
 import { useApiAdapter } from '../../src/hooks/useApiAdapter';
 import SpeciesRow, { SPECIES_ROW_HEIGHT } from '../../src/components/SpeciesRow';
 import ErrorState from '../../src/components/ErrorState';
+import { t } from '../../src/i18n';
+import { useLanguage } from '../../src/stores/languageStore';
 
 export default function SpeciesScreen() {
+  useLanguage();
   const isConnected = useStationStore((s) => s.isConnected);
   const adapter = useApiAdapter();
 
@@ -29,7 +32,7 @@ export default function SpeciesScreen() {
       <ErrorState
         error={error instanceof Error ? error : null}
         onRetry={refetch}
-        subject="species"
+        subject={t('error.subject.species')}
       />
     );
   }
@@ -44,7 +47,7 @@ export default function SpeciesScreen() {
         contentContainerStyle={{ paddingTop: 8, paddingBottom: 16 }}
         ListEmptyComponent={() => (
           <View className="flex-1 items-center justify-center py-24">
-            <Text className="text-gray-400 dark:text-gray-500">No species detected yet.</Text>
+            <Text className="text-gray-400 dark:text-gray-500">{t('species.none')}</Text>
           </View>
         )}
       />

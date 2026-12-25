@@ -24,6 +24,8 @@ import { findBases } from '../src/lib/baseDiscovery';
 import { HOTSPOT_POLL, isBaseInfo, pollUntil, type FoundBase } from '../src/lib/baseFind';
 import { baseApiUrlFor, baseLocalUrl, planBaseStation } from '../src/lib/baseStation';
 import { useStationStore } from '../src/stores/stationStore';
+import { t } from '../src/i18n';
+import { useLanguage } from '../src/stores/languageStore';
 
 type Step = 'code' | 'manual-join' | 'details' | 'working' | 'done';
 
@@ -48,10 +50,11 @@ function Button({ title, onPress, disabled, secondary }: { title: string; onPres
 }
 
 /**
- * "Add a Base" (wildnetwork/docs/BASE-FIELD-APP.md, flow 1): join the Base's hotspot, read /api/info, name and
+ * t('addBase.title') (wildnetwork/docs/BASE-FIELD-APP.md, flow 1): join the Base's hotspot, read /api/info, name and
  * place it, register it with Wildlife Network over the phone's own internet, then POST /api/config to the Base.
  */
 export default function AddBaseScreen() {
+  useLanguage();
   const [step, setStep] = useState<Step>('code');
   const [baseId, setBaseId] = useState('');
   const [code, setCode] = useState('');
@@ -94,10 +97,10 @@ export default function AddBaseScreen() {
       if (!i) return setWaitTimedOut(true);
       setError(null);
       setStep('working');
-      setProgress('Talking to the Base');
+      setProgress(t('addBase.talking'));
       readInfo(BASE_HOTSPOT_URL).catch((e) => {
         setStep('manual-join');
-        setError(e instanceof Error ? e.message : 'Could not reach the Base.');
+        setError(e instanceof Error ? e.message : t('base.unreachable'));
       });
     });
     const sub = AppState.addEventListener('change', (st) => {
@@ -129,7 +132,7 @@ export default function AddBaseScreen() {
     return () => {
       live = false;
     };
-    // baseId is read once per search; typing it does not restart the search ("Search again" does).
+    // baseId is read once per search; typing it does not restart the search (t('addBase.searchAgain') does).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onHomeWifi, step, searchRun]);
 
@@ -138,16 +141,16 @@ export default function AddBaseScreen() {
 
   async function readInfo(url: string) {
     const i = await getBaseInfo(url);
-    if (i.model !== 'wildnetwork-base') throw new BaseError('That device is not a Wildlife Network Base.');
+    if (i.model !== 'wildnetwork-base') throw new BaseError(t('addBase.notABase'));
     setInfo(i);
     setName(i.name ?? '');
     if (i.latitude != null && i.longitude != null) {
       setLat(String(i.latitude));
       setLon(String(i.longitude));
-      setLocNote('This is where the Base was set before. Use this phone’s location if it stands somewhere else now.');
+      setLocNote(t('addBase.previousPlace'));
     } else {
       // Start quietly: GPS only when location was already allowed (no dialog here), else the phone's approximate
-      // area (whole degrees). "Use this phone's location" asks for permission.
+      // area (whole degrees). t('common.usePhoneLocation') asks for permission.
       void getPhoneLocation(false).then((r) => {
         if (!r.ok) return;
         setLat((v) => v || r.lat);
@@ -160,36 +163,36 @@ export default function AddBaseScreen() {
 
   async function connect() {
     setError(null);
-    if (!setupCode) return setError('The setup code is 8 letters and digits, printed on the label.');
+    if (!setupCode) return setError(t('addBase.codeFormat'));
     try {
       if (onHomeWifi) {
         const url = address.trim().replace(/\/$/, '');
-        if (!/^https?:\/\/.+/.test(url)) return setError('Enter the Base address, for example http://192.168.1.50');
+        if (!/^https?:\/\/.+/.test(url)) return setError(t('addBase.enterAddress'));
         setBaseUrl(url);
         setStep('working');
-        setProgress('Talking to the Base');
+        setProgress(t('addBase.talking'));
         await readInfo(url);
         return;
       }
-      if (!ssid) return setError(`Enter the 4 characters after "${BASE_SSID_PREFIX}" on the label.`);
+      if (!ssid) return setError(t('addBase.enterSuffix', { prefix: BASE_SSID_PREFIX }));
       if (!canJoinHotspot()) {
         setStep('manual-join');
         return;
       }
       setStep('working');
-      setProgress('Joining the Base’s Wi-Fi. Approve the connection when Android asks.');
+      setProgress(t('addBase.joining'));
       const r = await joinHotspot(ssid, setupCode);
       if (r === 'unsupported') return setStep('manual-join');
       if (r !== 'connected') {
         setStep('code');
-        return setError('Could not join the Base’s Wi-Fi. Check the code, stay close to the Base and try again.');
+        return setError(t('addBase.joinFailed'));
       }
       routeToBase(true);
-      setProgress('Talking to the Base');
+      setProgress(t('addBase.talking'));
       await readInfo(BASE_HOTSPOT_URL);
     } catch (e) {
       setStep('code');
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
+      setError(e instanceof Error ? e.message : t('common.wentWrong'));
     }
   }
 
@@ -208,11 +211,11 @@ export default function AddBaseScreen() {
     if (!info || !setupCode) return;
     setError(null);
     const latN = Number(lat), lonN = Number(lon);
-    if (name.trim().length < 3) return setError('Give the Base a name of at least 3 characters.');
+    if (name.trim().length < 3) return setError(t('addBase.nameShort'));
     if (!lat.trim() || !lon.trim() || !Number.isFinite(latN) || !Number.isFinite(lonN) || Math.abs(latN) > 90 || Math.abs(lonN) > 180) {
-      return setError('Enter where the Base stands, as latitude and longitude.');
+      return setError(t('addBase.enterPlace'));
     }
-    if (wifiSsid.trim() && wifiPsk.length < 8) return setError('The home Wi-Fi password needs at least 8 characters.');
+    if (wifiSsid.trim() && wifiPsk.length < 8) return setError(t('addBase.wifiShort'));
     setStep('working');
     try {
       // A Base that already has a key (set up before, or registered itself over its own internet) keeps it:
@@ -221,7 +224,7 @@ export default function AddBaseScreen() {
       let reg: { deviceId: string; apiKey: string } = { deviceId: info.deviceId ?? '', apiKey: '' };
       if (!alreadyRegistered) {
         // Register over the phone's own internet, not the Base's hotspot (it has none).
-        setProgress('Registering the Base with Wildlife Network');
+        setProgress(t('addBase.registering'));
         routeToBase(false);
         reg = await registerDevice({
           name: name.trim(),
@@ -230,7 +233,7 @@ export default function AddBaseScreen() {
           hardwareId: info.hardwareId,
         });
       }
-      setProgress('Saving the settings on the Base');
+      setProgress(t('addBase.saving'));
       routeToBase(true);
       const saved = await configureBase(baseUrl, setupCode, {
         name: name.trim(),
@@ -268,33 +271,33 @@ export default function AddBaseScreen() {
     } catch (e) {
       routeToBase(true);
       setStep('details');
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
+      setError(e instanceof Error ? e.message : t('common.wentWrong'));
     }
   }
 
   return (
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">Add a Base</Text>
+      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">{t('addBase.title')}</Text>
 
       {step === 'code' && (
         <>
           <Text className="mt-1 mb-5 text-sm text-gray-600 dark:text-gray-300">
-            Switch the Base on and stand near it. Its label shows the Wi-Fi name and an 8 character setup code.
+            {t('addBase.intro')}
           </Text>
           <View className="mb-4 flex-row items-center justify-between rounded-2xl bg-white dark:bg-gray-900 px-4 py-3">
-            <Text className="flex-1 mr-3 text-sm text-gray-700 dark:text-gray-200">The Base is already on my home Wi-Fi</Text>
-            <Switch value={onHomeWifi} onValueChange={setOnHomeWifi} trackColor={{ true: '#347F57' }} accessibilityLabel="The Base is already on my home Wi-Fi" />
+            <Text className="flex-1 mr-3 text-sm text-gray-700 dark:text-gray-200">{t('addBase.onHomeWifi')}</Text>
+            <Switch value={onHomeWifi} onValueChange={setOnHomeWifi} trackColor={{ true: '#347F57' }} accessibilityLabel={t('addBase.onHomeWifi')} />
           </View>
           {onHomeWifi ? (
             <>
-              <Text className={label}>Bases on this Wi-Fi</Text>
+              <Text className={label}>{t('addBase.basesOnWifi')}</Text>
               {found === null ? (
                 <View className="mb-3 flex-row items-center rounded-2xl bg-white dark:bg-gray-900 px-4 py-3.5">
                   <ActivityIndicator color="#347F57" />
-                  <Text className="ml-3 text-sm text-gray-600 dark:text-gray-300">Looking for Bases on this network</Text>
+                  <Text className="ml-3 text-sm text-gray-600 dark:text-gray-300">{t('addBase.looking')}</Text>
                 </View>
               ) : found.length === 0 ? (
-                <Text className={hint}>No Base found on this network. Enter its address below, or search again.</Text>
+                <Text className={hint}>{t('addBase.noneFound')}</Text>
               ) : (
                 <View className="mb-3 rounded-2xl bg-white dark:bg-gray-900 overflow-hidden">
                   {found.map((b, i) => {
@@ -309,7 +312,7 @@ export default function AddBaseScreen() {
                       >
                         <Text className="text-[15px] font-medium text-gray-900 dark:text-gray-50">{b.info.name || b.info.hostname}</Text>
                         <Text className="text-xs text-gray-400 mt-0.5">
-                          {b.url}{b.info.configured ? ' · already set up' : ' · new'}
+                          {b.url}{b.info.configured ? ` · ${t('addBase.alreadySetUp')}` : ` · ${t('addBase.new')}`}
                         </Text>
                       </Pressable>
                     );
@@ -318,26 +321,26 @@ export default function AddBaseScreen() {
               )}
               {found !== null ? (
                 <Pressable accessibilityRole="button" className="mb-4 self-start" onPress={() => setSearchRun((n) => n + 1)}>
-                  <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Search again</Text>
+                  <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('addBase.searchAgain')}</Text>
                 </Pressable>
               ) : null}
-              <Text className={label}>Base address</Text>
+              <Text className={label}>{t('addBase.address')}</Text>
               <TextInput className={input} value={address} onChangeText={setAddress} placeholder="http://192.168.1.50" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             </>
           ) : (
             <>
-              <Text className={label}>Wi-Fi name on the label</Text>
+              <Text className={label}>{t('addBase.wifiOnLabel')}</Text>
               <View className="mb-3 flex-row items-center rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4">
                 <Text className="text-gray-500 dark:text-gray-400">{BASE_SSID_PREFIX}</Text>
-                <TextInput className="flex-1 py-3.5 text-gray-900 dark:text-gray-50" value={baseId} onChangeText={setBaseId} placeholder="A1B2" autoCapitalize="characters" autoCorrect={false} maxLength={4} accessibilityLabel="Last 4 characters of the Base Wi-Fi name" />
+                <TextInput className="flex-1 py-3.5 text-gray-900 dark:text-gray-50" value={baseId} onChangeText={setBaseId} placeholder="A1B2" autoCapitalize="characters" autoCorrect={false} maxLength={4} accessibilityLabel={t('addBase.suffixLabel')} />
               </View>
             </>
           )}
-          <Text className={label}>Setup code</Text>
+          <Text className={label}>{t('common.setupCode')}</Text>
           <TextInput className={input} value={code} onChangeText={setCode} placeholder="ABCD EFGH" autoCapitalize="characters" autoCorrect={false} maxLength={11} />
-          <Text className={hint}>The code stays on this phone and is only sent to the Base.</Text>
+          <Text className={hint}>{t('addBase.codeStays')}</Text>
           {error ? <Text className="mb-3 text-sm text-red-600">{error}</Text> : null}
-          <Button title="Connect to the Base" onPress={() => void connect()} />
+          <Button title={t('addBase.connect')} onPress={() => void connect()} />
         </>
       )}
 
@@ -345,67 +348,67 @@ export default function AddBaseScreen() {
         <>
           <Text className="mt-1 mb-4 text-sm text-gray-600 dark:text-gray-300">
             {Platform.OS === 'ios'
-              ? 'iPhone does not let apps join a Wi-Fi network by themselves, so join the Base\'s Wi-Fi in Settings:'
-              : 'Join the Base\'s Wi-Fi in your phone\'s settings:'}
+              ? t('addBase.iosJoin')
+              : t('addBase.manualJoin')}
           </Text>
           <View className="mb-4 rounded-2xl bg-white dark:bg-gray-900 p-4">
             <Text className="text-sm text-gray-800 dark:text-gray-100">
-              1. Open {Platform.OS === 'ios' ? 'Settings, then Wi-Fi' : 'Settings, then Wi-Fi (or Network and internet)'}.
+              {t('join.step1', { path: Platform.OS === 'ios' ? t('join.pathIos') : t('join.pathAndroid') })}
             </Text>
-            <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">2. Tap this network:</Text>
+            <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">{t('join.step2')}</Text>
             <Text selectable className="mt-1 ml-4 text-[15px] font-semibold text-gray-900 dark:text-gray-50">{ssid}</Text>
-            <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">3. Enter this password (wn- and the setup code from the label):</Text>
+            <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">{t('join.step3Code')}</Text>
             <Text selectable className="mt-1 ml-4 font-mono text-[15px] text-gray-900 dark:text-gray-50">{hotspotPassword(setupCode)}</Text>
             <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">
-              4. If the phone says the network has no internet, choose to stay connected (on iPhone, just leave it joined).
+              {t('join.step4')}
             </Text>
-            <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">5. Come back to BirdEcho.</Text>
+            <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">{t('join.step5')}</Text>
           </View>
           {waitTimedOut ? (
             <Text className="mb-3 text-sm text-amber-700 dark:text-amber-300">
-              The Base has not answered yet. Check that the phone is joined to {ssid} and that you are close to the Base, then tap the button below.
+              {t('addBase.noAnswer', { ssid })}
             </Text>
           ) : (
             <View className="mb-3 flex-row items-center">
               <ActivityIndicator color="#347F57" />
               <Text className="ml-3 flex-1 text-sm text-gray-600 dark:text-gray-300">
-                Waiting for the Base. BirdEcho goes on by itself as soon as it answers.
+                {t('addBase.waiting')}
               </Text>
             </View>
           )}
           {error ? <Text className="mb-3 text-sm text-red-600">{error}</Text> : null}
-          <Button title="I am on the Base's Wi-Fi" onPress={() => setWaitRun((n) => n + 1)} />
-          <Button secondary title="Back" onPress={() => setStep('code')} />
+          <Button title={t('addBase.onWifiButton')} onPress={() => setWaitRun((n) => n + 1)} />
+          <Button secondary title={t('common.back')} onPress={() => setStep('code')} />
         </>
       )}
 
       {step === 'details' && info && (
         <>
           <Text className="mt-1 mb-4 text-sm text-gray-600 dark:text-gray-300">
-            Connected to the Base{info.software?.wnbase ? ` (software ${info.software.wnbase})` : ''}. Give it a name and say where it stands.
+            {t('addBase.connected', { software: info.software?.wnbase ? ` (software ${info.software.wnbase})` : '' })}
           </Text>
-          <Text className={label}>Name</Text>
-          <TextInput className={input} value={name} onChangeText={setName} placeholder="e.g. Garden Base" maxLength={60} />
-          <Text className={label}>Where it stands</Text>
+          <Text className={label}>{t('common.name')}</Text>
+          <TextInput className={input} value={name} onChangeText={setName} placeholder={t('base.namePlaceholder')} maxLength={60} />
+          <Text className={label}>{t('addBase.where')}</Text>
           <Pressable accessibilityRole="button" className="mb-3 items-center rounded-2xl border border-green-700 dark:border-green-400 py-3 active:opacity-75" disabled={locating} onPress={() => void fillFromPhone()}>
-            {locating ? <ActivityIndicator color="#347F57" /> : <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Use this phone&apos;s location</Text>}
+            {locating ? <ActivityIndicator color="#347F57" /> : <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('common.usePhoneLocation')}</Text>}
           </Pressable>
           <View className="flex-row gap-3">
-            <TextInput className={`flex-1 ${input}`} value={lat} onChangeText={setLat} placeholder="Latitude, e.g. 13.08" keyboardType="numbers-and-punctuation" accessibilityLabel="Latitude" />
-            <TextInput className={`flex-1 ${input}`} value={lon} onChangeText={setLon} placeholder="Longitude, e.g. 80.27" keyboardType="numbers-and-punctuation" accessibilityLabel="Longitude" />
+            <TextInput className={`flex-1 ${input}`} value={lat} onChangeText={setLat} placeholder={t('common.latPlaceholder')} keyboardType="numbers-and-punctuation" accessibilityLabel={t('common.latitude')} />
+            <TextInput className={`flex-1 ${input}`} value={lon} onChangeText={setLon} placeholder={t('common.lonPlaceholder')} keyboardType="numbers-and-punctuation" accessibilityLabel={t('common.longitude')} />
           </View>
           <Text className={hint}>
             {locNote ??
-              'Stand next to the Base and use this phone’s location, or type where it stands. Only a position rounded to about 1 km is sent to the Base and shared.'}
+              t('addBase.locationHint')}
           </Text>
-          <Text className={label}>Home Wi-Fi (optional)</Text>
-          <TextInput className={input} value={wifiSsid} onChangeText={setWifiSsid} placeholder="Network name" autoCapitalize="none" autoCorrect={false} />
-          <TextInput className={input} value={wifiPsk} onChangeText={setWifiPsk} placeholder="Password" autoCapitalize="none" autoCorrect={false} secureTextEntry />
-          <Text className={hint}>With Wi-Fi or a SIM the Base sends its detections itself. Without either, this phone can carry them out later with Collect detections on the Base page.</Text>
-          <Text className={label}>SIM APN (only if a SIM card is fitted)</Text>
-          <TextInput className={input} value={apn} onChangeText={setApn} placeholder="e.g. internet" autoCapitalize="none" autoCorrect={false} />
+          <Text className={label}>{t('addBase.homeWifi')}</Text>
+          <TextInput className={input} value={wifiSsid} onChangeText={setWifiSsid} placeholder={t('common.networkName')} autoCapitalize="none" autoCorrect={false} />
+          <TextInput className={input} value={wifiPsk} onChangeText={setWifiPsk} placeholder={t('common.password')} autoCapitalize="none" autoCorrect={false} secureTextEntry />
+          <Text className={hint}>{t('addBase.wifiHint')}</Text>
+          <Text className={label}>{t('addBase.apn')}</Text>
+          <TextInput className={input} value={apn} onChangeText={setApn} placeholder={t('addBase.apnPlaceholder')} autoCapitalize="none" autoCorrect={false} />
           {error ? <Text className="mb-3 text-sm text-red-600">{error}</Text> : null}
-          <Button title="Set up the Base" onPress={() => void finish()} />
+          <Button title={t('addBase.setUp')} onPress={() => void finish()} />
         </>
       )}
 
@@ -419,11 +422,11 @@ export default function AddBaseScreen() {
       {step === 'done' && (
         <>
           <Text className="mt-3 text-base text-gray-800 dark:text-gray-100">
-            {name.trim()} is set up and registered with Wildlife Network. It starts sharing detections as soon as it has internet.
+            {t('addBase.success', { name: name.trim() })}
           </Text>
           {warnings.length > 0 ? (
             <View className="mt-3 rounded-2xl bg-amber-50 dark:bg-amber-950 p-4">
-              <Text className="text-sm font-semibold text-amber-800 dark:text-amber-300">Some settings were not applied</Text>
+              <Text className="text-sm font-semibold text-amber-800 dark:text-amber-300">{t('addBase.warnings')}</Text>
               {warnings.map((w) => (
                 <Text key={w} className="mt-1 text-sm text-amber-800 dark:text-amber-300">{w}</Text>
               ))}
@@ -431,13 +434,13 @@ export default function AddBaseScreen() {
           ) : null}
           {feedAdded ? (
             <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-              Its detections now show in the Feed (BirdNET-Go at {feedAdded}). The Base already shares them with Wildlife Network.
+              {t('addBase.feedAdded', { url: feedAdded })}
             </Text>
           ) : null}
           <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-            You can see its health in Settings: tap Health next to it.
+            {t('addBase.health')}
           </Text>
-          <Button title="Done" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <Button title={t('common.done')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         </>
       )}
     </ScrollView>

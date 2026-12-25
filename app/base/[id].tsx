@@ -34,6 +34,8 @@ import {
   staleReport,
   type BaseHealth,
 } from '../../src/lib/baseHealth';
+import { t } from '../../src/i18n';
+import { useLanguage } from '../../src/stores/languageStore';
 
 interface CloudDevice {
   id: string;
@@ -54,25 +56,26 @@ function Line({ k, v, warn }: { k: string; v: string; warn?: boolean }) {
 }
 
 function Health({ h }: { h: BaseHealth }) {
+  useLanguage();
   const st = h.storage;
   const warning = micWarning(h);
   return (
     <>
       {warning ? (
         <View className="mb-2 rounded-2xl bg-red-50 dark:bg-red-950 p-4" accessibilityRole="alert">
-          <Text className="text-sm font-semibold text-red-700 dark:text-red-300">Microphone not active</Text>
+          <Text className="text-sm font-semibold text-red-700 dark:text-red-300">{t('health.micInactive')}</Text>
           <Text className="mt-1 text-sm text-red-700 dark:text-red-300">{warning}</Text>
         </View>
       ) : null}
       <View className="rounded-2xl bg-white dark:bg-gray-900 px-4 py-2">
-        <Line k="Microphone" v={h.micActive == null ? 'not reported' : h.micActive ? 'active' : 'not active'} warn={h.micActive === false} />
-        <Line k="Last detection" v={h.lastDetectionAt ? ago(h.lastDetectionAt) : 'not reported'} />
-        <Line k="Temperature" v={h.temperatureC != null ? `${h.temperatureC} °C` : 'not reported'} />
-        <Line k="Running for" v={formatUptime(h.uptimeSeconds)} />
-        <Line k="Network" v={formatSignal(h.networkType, h.signal)} />
-        <Line k="Waiting to upload" v={h.queuePending != null ? `${h.queuePending} detections` : 'not reported'} />
-        <Line k="Free storage" v={st?.freeMb != null ? `${(st.freeMb / 1000).toFixed(1)} of ${((st.totalMb ?? 0) / 1000).toFixed(1)} GB` : 'not reported'} />
-        {h.battery?.percent != null ? <Line k="Battery" v={`${h.battery.percent}%${h.battery.charging ? ', charging' : ''}`} /> : null}
+        <Line k={t('health.microphone')} v={h.micActive == null ? t('common.notReported') : h.micActive ? t('health.active') : t('health.inactive')} warn={h.micActive === false} />
+        <Line k={t('health.lastDetection')} v={h.lastDetectionAt ? ago(h.lastDetectionAt) : t('common.notReported')} />
+        <Line k={t('health.temperature')} v={h.temperatureC != null ? `${h.temperatureC} °C` : t('common.notReported')} />
+        <Line k={t('health.runningFor')} v={formatUptime(h.uptimeSeconds)} />
+        <Line k={t('health.network')} v={formatSignal(h.networkType, h.signal)} />
+        <Line k={t('health.waitingUpload')} v={h.queuePending != null ? t('common.detections', { count: h.queuePending }) : t('common.notReported')} />
+        <Line k={t('health.freeStorage')} v={st?.freeMb != null ? t('health.storageValue', { free: (st.freeMb / 1000).toFixed(1), total: ((st.totalMb ?? 0) / 1000).toFixed(1) }) : t('common.notReported')} />
+        {h.battery?.percent != null ? <Line k={t('health.battery')} v={`${h.battery.percent}%${h.battery.charging ? `, ${t('health.charging')}` : ''}`} /> : null}
       </View>
     </>
   );
@@ -94,6 +97,7 @@ function fromCloudDevice(d: CloudDevice): BaseHealth {
  * change its settings from any browser later without finding the device key.
  */
 function ManageFromAnywhere({ apiKey }: { apiKey: string }) {
+  useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = async () => {
@@ -107,7 +111,7 @@ function ManageFromAnywhere({ apiKey }: { apiKey: string }) {
   return (
     <View className="ml-1 mt-1">
       <Text className="text-sm text-gray-600 dark:text-gray-300">
-        Check this Base, switch test mode and pause alerts from any browser, even away from its Wi-Fi. This opens My stations with the Base already added.
+        {t('manage.intro')}
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -118,7 +122,7 @@ function ManageFromAnywhere({ apiKey }: { apiKey: string }) {
         {busy ? (
           <ActivityIndicator color="#347F57" />
         ) : (
-          <Text className="text-base font-semibold text-green-700 dark:text-green-300">Manage from anywhere</Text>
+          <Text className="text-base font-semibold text-green-700 dark:text-green-300">{t('manage.button')}</Text>
         )}
       </Pressable>
       {error ? <Text className="mt-2 text-sm text-amber-700 dark:text-amber-300">{error}</Text> : null}
@@ -128,6 +132,7 @@ function ManageFromAnywhere({ apiKey }: { apiKey: string }) {
 
 /** Pause the health emails for a Base this phone set up (it holds the Base's key). Over the internet, not the Base. */
 function AlertsPause({ base, onBaseChange }: { base: ManagedBase; onBaseChange: (b: ManagedBase) => void }) {
+  useLanguage();
   const [sending, setSending] = useState<PauseChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const paused = isPaused(base.alertsPausedUntil);
@@ -166,11 +171,11 @@ function AlertsPause({ base, onBaseChange }: { base: ManagedBase; onBaseChange: 
     <>
       <Text className="ml-1 text-sm text-gray-700 dark:text-gray-200">{pauseLabel(base.alertsPausedUntil)}</Text>
       <Text className="mt-1 ml-1 text-xs text-gray-500 dark:text-gray-400">
-        Switching the Base off for a while? Pause the emails about it. This works over any internet connection, the phone does not need to be near the Base.
+        {t('alerts.hint')}
       </Text>
       {error ? <Text className="mt-2 ml-1 text-sm text-red-600 dark:text-red-300">{error}</Text> : null}
-      {paused ? button('resume', 'Turn alerts back on', true) : null}
-      <Text className="mt-3 ml-1 text-xs font-semibold text-gray-500 dark:text-gray-400">{paused ? 'Or pause for' : 'Pause for'}</Text>
+      {paused ? button('resume', t('alerts.resume'), true) : null}
+      <Text className="mt-3 ml-1 text-xs font-semibold text-gray-500 dark:text-gray-400">{paused ? t('alerts.orPauseFor') : t('alerts.pauseFor')}</Text>
       {PAUSE_CHOICES.map((c) => button(c.choice, c.label))}
     </>
   );
@@ -184,6 +189,7 @@ const heading = 'mt-6 mb-2 ml-1 text-xs font-semibold uppercase tracking-wider t
  * phone holds the Base's device key, else the public device list.
  */
 export default function BaseScreen() {
+  useLanguage();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [base, setBase] = useState<ManagedBase | null>(null);
   const [cloud, setCloud] = useState<{ health: BaseHealth | null; history: number; full: boolean } | undefined>(undefined);
@@ -312,7 +318,7 @@ export default function BaseScreen() {
       if (info) setInfoDeployment(deploymentFromInfo(info, base.hardwareId));
       await adoptName(info);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not reach the Base.');
+      setError(e instanceof Error ? e.message : t('base.unreachable'));
     } finally {
       leaveHotspot();
       setBusy(false);
@@ -325,30 +331,30 @@ export default function BaseScreen() {
     setBusy(true);
     setError(null);
     try {
-      if (!base.setupCode) throw new Error('This phone does not hold the Base\'s setup code yet. Type it under Collect detections first.');
+      if (!base.setupCode) throw new Error(t('base.otherSoftwareNoCode'));
       const ready = await prepareBluetooth();
       if (ready !== 'ready') {
         throw new Error(
           ready === 'denied'
-            ? 'BirdEcho needs permission to use Bluetooth (on Android: Nearby devices). Allow it in Settings, or check over Wi-Fi.'
+            ? t('base.bleDenied')
             : ready === 'off'
-              ? 'Bluetooth is off. Turn it on, or check over Wi-Fi.'
-              : 'This phone has no Bluetooth Low Energy. Check over Wi-Fi.',
+              ? t('base.bleOff')
+              : t('base.bleUnsupported'),
         );
       }
       const device = await findBase(base.hardwareId);
-      if (!device) throw new Error('Could not find this Base over Bluetooth. Stand within about 10 m of it, or check over Wi-Fi.');
-      const t = bluetoothTransport(await connectBase(device, base.setupCode));
+      if (!device) throw new Error(t('base.bleNotFound'));
+      const transport = bluetoothTransport(await connectBase(device, base.setupCode));
       try {
-        const [info, status] = await Promise.all([t.info(), t.status().catch(() => undefined)]);
+        const [info, status] = await Promise.all([transport.info(), transport.status().catch(() => undefined)]);
         setLocal({ health: healthFromLocal(info, status), test: isTestBase(info) });
         setInfoDeployment(deploymentFromInfo(info, base.hardwareId));
         await adoptName(info);
       } finally {
-        await t.close();
+        await transport.close();
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not reach the Base over Bluetooth.');
+      setError(e instanceof Error ? e.message : t('base.bleFailed'));
     } finally {
       setBusy(false);
     }
@@ -373,56 +379,54 @@ export default function BaseScreen() {
       <Text className="mb-2 text-xs text-gray-500 dark:text-gray-400">{base.ssid || base.hardwareId}</Text>
       {local?.test ? (
         <View className="mb-2 self-start rounded-full bg-amber-100 dark:bg-amber-900 px-3 py-1">
-          <Text className="text-xs font-semibold text-amber-800 dark:text-amber-200">Test station, not on the public map</Text>
+          <Text className="text-xs font-semibold text-amber-800 dark:text-amber-200">{t('base.testStation')}</Text>
         </View>
       ) : null}
 
-      <Text className={heading}>Last report to Wildlife Network</Text>
+      <Text className={heading}>{t('base.lastReport')}</Text>
       {cloud === undefined ? (
         <ActivityIndicator className="my-4" color="#347F57" />
       ) : cloud.health ? (
         <>
           <Text className="mb-2 ml-1 text-sm text-gray-700 dark:text-gray-200">
             {ago(cloud.health.at)}
-            {cloud.full && cloud.history > 1 ? ` · ${cloud.history} reports kept` : ''}
+            {cloud.full && cloud.history > 1 ? ` · ${t('base.reportsKept', { count: cloud.history })}` : ''}
           </Text>
           {staleReport(cloud.health.at) ? (
             <View className="mb-2 rounded-2xl bg-amber-50 dark:bg-amber-950 p-4" accessibilityRole="alert">
               <Text className="text-sm text-amber-800 dark:text-amber-300">
-                This Base hasn&apos;t reported for {staleReport(cloud.health.at)}. It may have lost Wi-Fi. Stand near it and use Check over the Base&apos;s Wi-Fi.
+                {t('base.stale', { duration: staleReport(cloud.health.at)! })}
               </Text>
             </View>
           ) : null}
           <Health h={cloud.health} />
           {!cloud.full ? (
             <Text className="mt-2 ml-1 text-xs text-gray-500 dark:text-gray-400">
-              The full health report needs the Base&apos;s device key, which this phone only has when it registered the Base.
+              {t('base.needsKey')}
             </Text>
           ) : null}
         </>
       ) : (
         <Text className="mb-2 ml-1 text-sm text-gray-600 dark:text-gray-300">
-          No report yet. The Base reports once it has internet, through home Wi-Fi or a SIM.
+          {t('base.noReport')}
         </Text>
       )}
 
-      <Text className={heading}>Straight from the Base</Text>
+      <Text className={heading}>{t('base.straight')}</Text>
       {local ? <Health h={local.health} /> : null}
       {error ? <Text className="my-2 text-sm text-red-600">{error}</Text> : null}
       <Pressable accessibilityRole="button" className="mt-2 items-center rounded-2xl bg-green-700 py-3.5 active:opacity-75" disabled={busy} onPress={() => void checkLocally()}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-semibold text-white">Check over the Base&apos;s Wi-Fi</Text>}
+        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-semibold text-white">{t('base.checkWifi')}</Text>}
       </Pressable>
       <Pressable accessibilityRole="button" className="mt-2 items-center rounded-2xl border border-green-700 py-3 active:opacity-75" disabled={busy} onPress={() => void checkBluetooth()}>
-        <Text className="text-base font-semibold text-green-700 dark:text-green-300">Check over Bluetooth</Text>
+        <Text className="text-base font-semibold text-green-700 dark:text-green-300">{t('base.checkBluetooth')}</Text>
       </Pressable>
       <Text className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-        {lanUrl
-          ? 'On the same Wi-Fi as the Base this fills in by itself. Away from it, stand near the Base: the phone joins its Wi-Fi only for this check.'
-          : 'Stand near the Base. The phone joins its Wi-Fi only for this check.'}{' '}
-        Bluetooth needs no change of Wi-Fi: stand within about 10 m.
+        {lanUrl ? t('base.checkHintLan') : t('base.checkHint')}{' '}
+        {t('base.bleHint')}
       </Text>
 
-      <Text className={heading}>Name and location</Text>
+      <Text className={heading}>{t('base.nameAndLocation')}</Text>
       {reachUrl === undefined ? (
         <ActivityIndicator className="my-2 self-start" color="#347F57" />
       ) : reachUrl ? (
@@ -432,57 +436,57 @@ export default function BaseScreen() {
             className="flex-1 items-center rounded-2xl border border-green-700 dark:border-green-400 py-3.5 active:opacity-75"
             onPress={() => router.push({ pathname: '/base-name', params: { id: base.hardwareId, url: reachUrl } })}
           >
-            <Text className="text-base font-semibold text-green-700 dark:text-green-300">Change name</Text>
+            <Text className="text-base font-semibold text-green-700 dark:text-green-300">{t('nav.changeName')}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             className="flex-1 items-center rounded-2xl border border-green-700 dark:border-green-400 py-3.5 active:opacity-75"
             onPress={() => router.push({ pathname: '/base-location', params: { id: base.hardwareId, url: reachUrl } })}
           >
-            <Text className="text-base font-semibold text-green-700 dark:text-green-300">Change location</Text>
+            <Text className="text-base font-semibold text-green-700 dark:text-green-300">{t('nav.changeLocation')}</Text>
           </Pressable>
         </View>
       ) : (
         <>
           <Text className="ml-1 text-sm text-gray-600 dark:text-gray-300">
-            To rename the Base, or change its location after moving it, connect this phone to the Base&apos;s Wi-Fi or to the same Wi-Fi as the Base.
+            {t('base.toRename')}
           </Text>
           <Pressable accessibilityRole="button" className="mt-2 ml-1 self-start" onPress={() => setProbeRun((n) => n + 1)}>
-            <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Check again</Text>
+            <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('base.checkAgain')}</Text>
           </Pressable>
         </>
       )}
 
-      <Text className={heading}>Wi-Fi</Text>
+      <Text className={heading}>{t('base.wifi')}</Text>
       <Pressable
         accessibilityRole="button"
         className="items-center rounded-2xl border border-green-700 dark:border-green-400 py-3.5 active:opacity-75"
         onPress={() => router.push({ pathname: '/base-wifi', params: { id: base.hardwareId, ...(reachUrl ? { url: reachUrl } : {}) } })}
       >
-        <Text className="text-base font-semibold text-green-700 dark:text-green-300">Change Wi-Fi</Text>
+        <Text className="text-base font-semibold text-green-700 dark:text-green-300">{t('nav.changeWifi')}</Text>
       </Pressable>
-      <Text className="mt-2 ml-1 text-xs text-gray-500 dark:text-gray-400">Moved the Base? Give it the Wi-Fi of its new place. Stand next to it.</Text>
+      <Text className="mt-2 ml-1 text-xs text-gray-500 dark:text-gray-400">{t('base.movedHint')}</Text>
 
       <CollectDetections base={base} onBaseChange={setBase} />
 
       {base.deviceId && base.apiKey ? (
         <>
-          <Text className={heading}>Email alerts</Text>
+          <Text className={heading}>{t('alerts.title')}</Text>
           <AlertsPause base={base} onBaseChange={setBase} />
         </>
       ) : null}
 
-      <Text className={heading}>On Wildlife Network</Text>
+      <Text className={heading}>{t('base.onNetwork')}</Text>
       {publicPage ? (
         <Pressable accessibilityRole="link" className="ml-1 py-2 self-start" onPress={() => void Linking.openURL(publicPage)}>
-          <Text className="text-sm font-semibold text-green-700 dark:text-green-300">View its public page</Text>
+          <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('base.publicPage')}</Text>
         </Pressable>
       ) : null}
       {base.deviceId && base.apiKey ? (
         <ManageFromAnywhere apiKey={base.apiKey} />
       ) : (
         <Pressable accessibilityRole="link" className="ml-1 py-2 self-start" onPress={() => void Linking.openURL(MY_STATIONS_URL)}>
-          <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Manage it on Wildlife Network</Text>
+          <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('base.manageOnNetwork')}</Text>
         </Pressable>
       )}
 
@@ -490,13 +494,13 @@ export default function BaseScreen() {
         accessibilityRole="button"
         className="mt-8 items-center rounded-2xl bg-white dark:bg-gray-900 py-3.5 active:opacity-75"
         onPress={() =>
-          Alert.alert('Forget this Base?', 'It keeps working. This phone forgets its setup code and key.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Forget', style: 'destructive', onPress: () => void removeBase(base.hardwareId).then(() => router.back()) },
+          Alert.alert(t('base.forgetTitle'), t('base.forgetBody'), [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('base.forget'), style: 'destructive', onPress: () => void removeBase(base.hardwareId).then(() => router.back()) },
           ])
         }
       >
-        <Text className="text-sm font-semibold text-red-600 dark:text-red-300">Forget this Base</Text>
+        <Text className="text-sm font-semibold text-red-600 dark:text-red-300">{t('base.forgetButton')}</Text>
       </Pressable>
     </ScrollView>
   );

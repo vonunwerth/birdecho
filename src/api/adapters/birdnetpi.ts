@@ -20,6 +20,7 @@ import { USER_AGENT } from '../../lib/remoteImage';
 import { fetchWithTimeout } from '../../lib/reachability';
 import type { StationAdapter } from '../adapter';
 import type { Detection, RecordsPage, Species, Stats } from '../../types/birdweather';
+import { t } from '../../i18n';
 
 // BirdNET-Pi renders PHP pages, slower than BirdNET-Go's API on a small Pi, so it gets a longer (still bounded) timeout.
 const BPI_TIMEOUT_MS = 10_000;
@@ -37,7 +38,7 @@ async function bpiGetHtml(base: string, path: string, timeoutMs = BPI_TIMEOUT_MS
   try {
     response = await fetchWithTimeout(url, {}, timeoutMs);
   } catch {
-    throw new Error('Could not reach BirdNET-Pi station — check the host URL and your network.');
+    throw new Error(t('api.piUnreachable'));
   }
   if (!response.ok) {
     throw new ApiError(response.status, `BirdNET-Pi error ${response.status}`);
@@ -51,7 +52,7 @@ async function bpiGetJson<T>(base: string, path: string): Promise<T> {
   try {
     response = await fetchWithTimeout(url, {}, BPI_TIMEOUT_MS);
   } catch {
-    throw new Error('Could not reach BirdNET-Pi station — check the host URL and your network.');
+    throw new Error(t('api.piUnreachable'));
   }
   if (!response.ok) {
     throw new ApiError(response.status, `BirdNET-Pi error ${response.status}`);
@@ -172,9 +173,6 @@ function looksUnparsed(html: string, parsed: Detection[]): boolean {
   return parsed.length === 0 && /<tr\b/i.test(html) && /\d{1,2}:\d{2}:\d{2}/.test(textOf(html));
 }
 
-const UNPARSED_MESSAGE =
-  'BirdEcho could not read the detection list from this BirdNET-Pi station. ' +
-  'Please report this at github.com/arunrajiah/birdecho/issues with your BirdNET-Pi version.';
 
 /**
  * Parse the five headline stats from
@@ -276,7 +274,7 @@ async function fetchTodaysPage(
     `/todays_detections.php?ajax_detections=true${query}&display_limit=${displayLimit}`,
   );
   const page = parseDetectionRows(html, base);
-  if (looksUnparsed(html, page)) throw new Error(UNPARSED_MESSAGE);
+  if (looksUnparsed(html, page)) throw new Error(t('api.piUnparsed'));
   return page;
 }
 
@@ -560,7 +558,7 @@ export function createBirdNetPiAdapter(hostUrl: string): StationAdapter {
       const detections = await fetchAllTodaysDetections(base, undefined, 2000, (d) => d.id === id);
       const found = detections.find((d) => d.id === id);
       if (!found) {
-        throw new Error('This detection is no longer in today\'s list on the station.');
+        throw new Error(t('api.piGone'));
       }
       return (await withImages([found]))[0]!;
     },
@@ -668,19 +666,19 @@ export async function pingBirdNetPi(hostUrl: string): Promise<string | undefined
     response = await fetchWithTimeout(`${base}/todays_detections.php?today_stats=true`, {}, BPI_TIMEOUT_MS);
   } catch {
     throw new Error(
-      'Could not reach the BirdNET-Pi station — check the host URL and that your phone is on the same network.',
+      t('api.piPing'),
     );
   }
   if (!response.ok) {
     throw new Error(
-      `BirdNET-Pi station responded with HTTP ${response.status}. Check the URL and try again.`,
+      t('api.piStatus', { status: response.status }),
     );
   }
   // Verify it looks like a BirdNET-Pi response (HTML containing detection stats)
   const body = await response.text();
   if (!body.includes('<td>') && !body.includes('detections')) {
     throw new Error(
-      'The server responded but does not appear to be a BirdNET-Pi station. Check the URL.',
+      t('api.piNotPi'),
     );
   }
   return undefined;

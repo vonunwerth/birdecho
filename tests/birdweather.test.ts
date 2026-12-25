@@ -109,8 +109,14 @@ describe('BirdWeather', () => {
   });
 
   it('sends no locale for English devices', async () => {
-    const requested = mockFetch([{ match: '/detections?', body: fixture('bw-detections.json') }]);
-    await createBirdWeatherAdapter('2000').fetchRecentRecords();
-    assert.ok(!requested[0]?.includes('locale='), requested[0]);
+    const original = Intl.DateTimeFormat;
+    Intl.DateTimeFormat = (() => ({ resolvedOptions: () => ({ locale: 'en-US' }) })) as unknown as typeof original;
+    try {
+      const requested = mockFetch([{ match: '/detections?', body: fixture('bw-detections.json') }]);
+      await createBirdWeatherAdapter('2000').fetchRecentRecords();
+      assert.ok(!requested[0]?.includes('locale='), requested[0]);
+    } finally {
+      Intl.DateTimeFormat = original;
+    }
   });
 });

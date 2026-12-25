@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import * as storage from '../lib/secureStorage';
 import { clearQueryCache } from '../lib/queryCache';
 import type { ConnectionType, SavedStation } from '../types/station';
+import { t } from '../i18n';
 
 // Re-export ConnectionType so existing imports from this module still work.
 export type { ConnectionType };
@@ -287,7 +288,7 @@ export const useStationStore = create<StationState>((set, get) => ({
     const station: SavedStation = {
       id,
       connectionType: 'demo',
-      stationName: 'Demo station',
+      stationName: t('onboarding.demoStation'),
     };
 
     const stations = [...get().stations, station];

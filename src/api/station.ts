@@ -1,5 +1,6 @@
 import { apiFetch } from '../lib/apiClient';
 import type { Station } from '../types/birdweather';
+import { t } from '../i18n';
 
 /**
  * BirdWeather returns the station object DIRECTLY (not wrapped in { station }):
@@ -18,7 +19,7 @@ interface BwStationResponse {
 export async function fetchStation(stationId: string, token?: string): Promise<Station> {
   const data = await apiFetch<BwStationResponse>(`/stations/${stationId}`, undefined, token);
   if (!data || data.id === undefined || data.id === null) {
-    throw new Error('BirdWeather returned an unexpected response for this station.');
+    throw new Error(t('api.birdweatherStation'));
   }
   return {
     id: String(data.id),

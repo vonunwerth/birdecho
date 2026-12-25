@@ -4,8 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { configureBase, getBaseInfo, type BaseInfo } from '../src/lib/base';
 import { getBases, saveBase, type ManagedBase } from '../src/lib/secureStorage';
 import { locationErrorMessage, pickSetupCode } from '../src/lib/baseLocation';
-import { NAME_CHANGE_NOTE, NAME_MAX, buildNameRequest } from '../src/lib/baseName';
+import { nameChangeNote, NAME_MAX, buildNameRequest } from '../src/lib/baseName';
 import { useStationStore } from '../src/stores/stationStore';
+import { t } from '../src/i18n';
+import { useLanguage } from '../src/stores/languageStore';
 
 const input =
   'mb-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3.5 text-gray-900 dark:text-gray-50';
@@ -18,6 +20,7 @@ const hint = 'mb-4 text-xs text-gray-500 dark:text-gray-400';
  * Network follows it; this phone renames its saved Base and station at once.
  */
 export default function BaseNameScreen() {
+  useLanguage();
   const { id, url } = useLocalSearchParams<{ id: string; url: string }>();
   const renameBaseStations = useStationStore((s) => s.renameBaseStations);
   const [base, setBase] = useState<ManagedBase | null>(null);
@@ -43,7 +46,7 @@ export default function BaseNameScreen() {
     if (!base || !url) return;
     void getBaseInfo(url, 5000)
       .then((i) => {
-        if (i.hardwareId !== base.hardwareId) return setError('A different Base answered at this address. Go back and check again.');
+        if (i.hardwareId !== base.hardwareId) return setError(t('base.otherAnswered'));
         setInfo(i);
       })
       .catch((e) => setError(locationErrorMessage(e).message));
@@ -57,10 +60,10 @@ export default function BaseNameScreen() {
     const req = buildNameRequest(name, current, base.setupCode, askCode ? code : '');
     if (!req.ok) return setError(req.error);
     const next = req.value.config.name!;
-    Alert.alert('Rename the Base?', `${current ?? base.name} becomes ${next}. ${NAME_CHANGE_NOTE}`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('rename.confirmTitle'), t('rename.confirm', { old: current ?? base.name, next, note: nameChangeNote() }), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Rename',
+        text: t('rename.rename'),
         onPress: () =>
           void (async () => {
             setBusy(true);
@@ -94,19 +97,19 @@ export default function BaseNameScreen() {
   if (done) {
     return (
       <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">Name changed</Text>
-        <Text className="mt-3 text-base text-gray-800 dark:text-gray-100">The Base is now called {done.name}.</Text>
-        <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">{NAME_CHANGE_NOTE}</Text>
+        <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">{t('rename.changed')}</Text>
+        <Text className="mt-3 text-base text-gray-800 dark:text-gray-100">{t('rename.nowCalled', { name: done.name })}</Text>
+        <Text className="mt-2 text-sm text-gray-600 dark:text-gray-300">{nameChangeNote()}</Text>
         {done.warnings.length > 0 ? (
           <View className="mt-3 rounded-2xl bg-amber-50 dark:bg-amber-950 p-4" accessibilityRole="alert">
-            <Text className="text-sm font-semibold text-amber-800 dark:text-amber-300">The Base said</Text>
+            <Text className="text-sm font-semibold text-amber-800 dark:text-amber-300">{t('base.said')}</Text>
             {done.warnings.map((w) => (
               <Text key={w} className="mt-1 text-sm text-amber-800 dark:text-amber-300">{w}</Text>
             ))}
           </View>
         ) : null}
         <Pressable accessibilityRole="button" className="mt-6 items-center rounded-2xl bg-green-700 py-3.5 active:opacity-75" onPress={() => router.back()}>
-          <Text className="text-base font-semibold text-white">Done</Text>
+          <Text className="text-base font-semibold text-white">{t('common.done')}</Text>
         </Pressable>
       </ScrollView>
     );
@@ -114,11 +117,11 @@ export default function BaseNameScreen() {
 
   return (
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">Change name</Text>
-      <Text className="mt-1 mb-5 text-sm text-gray-600 dark:text-gray-300">The name shown in BirdEcho and on Wildlife Network.</Text>
+      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">{t('nav.changeName')}</Text>
+      <Text className="mt-1 mb-5 text-sm text-gray-600 dark:text-gray-300">{t('rename.intro')}</Text>
 
       <View className="mb-5 rounded-2xl bg-white dark:bg-gray-900 px-4 py-3">
-        <Text className="text-sm text-gray-600 dark:text-gray-300">Name on the Base now</Text>
+        <Text className="text-sm text-gray-600 dark:text-gray-300">{t('rename.current')}</Text>
         {info ? (
           <Text className="mt-1 text-base font-medium text-gray-900 dark:text-gray-50">{info.name ?? base.name}</Text>
         ) : error ? null : (
@@ -126,15 +129,15 @@ export default function BaseNameScreen() {
         )}
       </View>
 
-      <Text className={label}>New name</Text>
-      <TextInput className={input} value={name} onChangeText={setName} placeholder="e.g. Garden Base" maxLength={NAME_MAX} autoCorrect={false} accessibilityLabel="New name" />
-      <Text className={hint}>3 to {NAME_MAX} characters. Everyone can see it on Wildlife Network, so leave out your address.</Text>
+      <Text className={label}>{t('rename.new')}</Text>
+      <TextInput className={input} value={name} onChangeText={setName} placeholder={t('base.namePlaceholder')} maxLength={NAME_MAX} autoCorrect={false} accessibilityLabel={t('rename.new')} />
+      <Text className={hint}>{t('rename.hint', { max: NAME_MAX })}</Text>
 
       {askCode ? (
         <>
-          <Text className={label}>Setup code</Text>
+          <Text className={label}>{t('common.setupCode')}</Text>
           <TextInput className={input} value={code} onChangeText={setCode} placeholder="ABCD EFGH" autoCapitalize="characters" autoCorrect={false} maxLength={11} />
-          <Text className={hint}>On the label on the Base, and in wildnetwork-setup.txt on its SD card. It stays on this phone and is only sent to the Base.</Text>
+          <Text className={hint}>{t('base.codeOnLabelHint')}</Text>
         </>
       ) : null}
 
@@ -145,7 +148,7 @@ export default function BaseNameScreen() {
         disabled={busy || !info}
         onPress={save}
       >
-        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-semibold text-white">Save</Text>}
+        {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-semibold text-white">{t('common.save')}</Text>}
       </Pressable>
     </ScrollView>
   );

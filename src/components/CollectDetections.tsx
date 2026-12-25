@@ -18,17 +18,20 @@ import { ago } from '../lib/baseHealth';
 import { bluetoothTransport, wifiTransport, type BaseTransport } from '../lib/baseTransport';
 import { connectBase, findBase, prepareBluetooth } from '../lib/baseBle';
 import { BleBusyError } from '../lib/bleClient';
+import { t } from '../i18n';
+import { useLanguage } from '../stores/languageStore';
 
 type Phase = 'idle' | 'joining' | 'manual-join' | 'bluetooth' | 'collecting' | 'uploading';
 
 const heading = 'mt-6 mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400';
 
 /**
- * "Collect detections" for a Base with no 4G or Wi-Fi: join its hotspot (or connect by Bluetooth), store each
+ * t('collect.title') for a Base with no 4G or Wi-Fi: join its hotspot (or connect by Bluetooth), store each
  * batch on the phone, then acknowledge it. The outbox goes to Wildlife Network with the Base's own key whenever
  * the phone is online. Both ways use the same pickup (runPickup) and outbox; see baseTransport.ts.
  */
 export default function CollectDetections({ base, onBaseChange }: { base: ManagedBase; onBaseChange: (b: ManagedBase) => void }) {
+  useLanguage();
   const [phase, setPhase] = useState<Phase>('idle');
   const [progress, setProgress] = useState<PickupProgress>({ batches: 0, collected: 0 });
   const [waiting, setWaiting] = useState<number | null>(null);
@@ -63,9 +66,9 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
     const r = (await flushOutbox())[base.hardwareId];
     await refresh();
     setPhase('idle');
-    if (r?.outcome === 'key') setError('Wildlife Network did not accept this Base\'s key. The detections stay on this phone.');
-    else if (r?.outcome === 'rejected') setError('Wildlife Network refused these detections. They stay on this phone; check for an app update.');
-    else if (r && r.sent > 0) setMessage(`Uploaded ${r.sent} detections to Wildlife Network.`);
+    if (r?.outcome === 'key') setError(t('collect.badKey'));
+    else if (r?.outcome === 'rejected') setError(t('collect.refused'));
+    else if (r && r.sent > 0) setMessage(t('collect.uploaded', { count: r.sent }));
     return r;
   }, [base.hardwareId, refresh]);
 
@@ -80,8 +83,8 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
         if (info.hardwareId !== base.hardwareId) {
           throw new Error(
             wifi
-              ? `This phone is on another Base's Wi-Fi (${info.name ?? info.hostname}). Join ${base.ssid || 'this Base\'s Wi-Fi'} and try again.`
-              : `That is another Base (${info.name ?? info.hostname}).`,
+              ? t('collect.wrongWifi', { name: info.name ?? info.hostname, ssid: base.ssid || t('collect.thisBaseWifi') })
+              : t('collect.otherBase', { name: info.name ?? info.hostname }),
           );
         }
         const r = await runPickup({
@@ -93,9 +96,9 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
         });
         if (r.error instanceof SetupCodeError) {
           setAskCode(true);
-          throw new Error(`${r.error.message} Type the code from the label below.`);
+          throw new Error(`${r.error.message} ${t('collect.typeCodeBelow')}`);
         }
-        if (r.error instanceof StoreError) throw new Error(`Could not save on this phone (${r.error.message}). Nothing was taken from the Base. Free some space and try again.`);
+        if (r.error instanceof StoreError) throw new Error(t('collect.storeFailed', { error: r.error.message }));
         if (code !== base.setupCode && r.batches > 0) {
           const next = { ...base, setupCode: code };
           await saveBase(next);
@@ -107,15 +110,15 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
           await setLastPickup(base.hardwareId, lp);
         }
         if (r.error) {
-          throw new Error(`Stopped after ${r.collected} detections: ${r.error.message} What was collected is safe on this phone; tap Collect again to go on.`);
+          throw new Error(t('collect.stopped', { count: r.collected, error: r.error.message }));
         }
         setMessage(
           r.collected
-            ? `Collected ${r.collected} detections in ${r.batches} batches. ${wifi && Platform.OS === 'ios' ? 'Switch back to your usual Wi-Fi: they' : 'They'} upload as soon as the phone has internet.`
-            : 'Nothing was waiting on the Base.',
+            ? `${t('collect.collected', { count: r.collected, batches: r.batches })} ${wifi && Platform.OS === 'ios' ? t('collect.uploadLaterIos') : t('collect.uploadLater')}`
+            : t('collect.nothing'),
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not collect from the Base.');
+        setError(e instanceof Error ? e.message : t('collect.failed'));
       } finally {
         await transport.close();
         if (wifi) leaveHotspot();
@@ -133,7 +136,7 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
   async function start() {
     setError(null);
     setMessage(null);
-    if (!code) return setError('Type the 8 character setup code from the label on the Base.');
+    if (!code) return setError(t('collect.typeCode'));
     cancelled.current = false;
     if (canJoinHotspot() && base.ssid) {
       setPhase('joining');
@@ -144,7 +147,7 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
       }
       if (r !== 'unsupported') {
         setPhase('idle');
-        return setError('Could not join the Base\'s Wi-Fi. Stand close to the Base and check the setup code.');
+        return setError(t('collect.joinFailed'));
       }
     }
     setPhase('manual-join');
@@ -154,23 +157,23 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
   async function startBluetooth() {
     setError(null);
     setMessage(null);
-    if (!code) return setError('Type the 8 character setup code from the label on the Base.');
+    if (!code) return setError(t('collect.typeCode'));
     cancelled.current = false;
     setPhase('bluetooth');
-    setBleStep('Checking Bluetooth');
+    setBleStep(t('collect.checkingBle'));
     try {
       const ready = await prepareBluetooth();
       if (ready === 'denied') {
-        throw new Error('BirdEcho needs permission to use Bluetooth (on Android: Nearby devices) to talk to the Base. Allow it in the phone\'s Settings for BirdEcho, or collect over Wi-Fi instead.');
+        throw new Error(t('collect.bleDenied'));
       }
-      if (ready === 'off') throw new Error('Bluetooth is off. Turn it on and try again, or collect over Wi-Fi instead.');
-      if (ready === 'unsupported') throw new Error('This phone has no Bluetooth Low Energy. Collect over Wi-Fi instead.');
-      setBleStep('Looking for the Base');
+      if (ready === 'off') throw new Error(t('collect.bleOff'));
+      if (ready === 'unsupported') throw new Error(t('collect.bleUnsupported'));
+      setBleStep(t('wifi.looking'));
       const device = await findBase(base.hardwareId);
       if (!device) {
-        throw new Error('Could not find this Base over Bluetooth. Stand within about 10 m of it and try again. A Base needs its latest software for Bluetooth; Wi-Fi always works.');
+        throw new Error(t('collect.bleNotFound'));
       }
-      setBleStep('Connecting');
+      setBleStep(t('collect.connecting'));
       const session = await connectBase(device, code);
       await collect(code, bluetoothTransport(session));
     } catch (e) {
@@ -178,7 +181,7 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
       setError(
         e instanceof BleBusyError || e instanceof SetupCodeError || e instanceof Error
           ? e.message
-          : 'Could not connect to the Base over Bluetooth. Collect over Wi-Fi instead.',
+          : t('collect.bleFailed'),
       );
       setPhase('idle');
     }
@@ -215,66 +218,62 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
 
   return (
     <View>
-      <Text className={heading}>Collect detections</Text>
+      <Text className={heading}>{t('collect.title')}</Text>
       <View className="rounded-2xl bg-white dark:bg-gray-900 px-4 py-3">
         <Text className="text-sm text-gray-700 dark:text-gray-200">
-          {waiting == null ? 'Checking this phone' : waiting === 0 ? 'Nothing waiting to upload' : `${waiting} detections waiting to upload`}
+          {waiting == null ? t('collect.checking') : waiting === 0 ? t('collect.noneWaiting') : t('collect.waiting', { count: waiting })}
         </Text>
         <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          {last ? `Last pickup ${ago(last.at)}: ${last.collected} detections` : 'No pickup from this phone yet'}
+          {last ? t('collect.lastPickup', { ago: ago(last.at), count: last.collected }) : t('collect.noPickup')}
         </Text>
       </View>
 
       {!hasKey ? (
         <Text className="mt-2 ml-1 text-sm text-gray-600 dark:text-gray-300">
-          This phone cannot carry this Base&apos;s detections: it does not hold the Base&apos;s key, because the Base
-          was registered before it was added here, or from another phone. Nothing is lost: the Base keeps its
-          detections and sends them itself as soon as it has internet through Wi-Fi or a SIM. The phone that
-          set the Base up can collect them.
+          {t('collect.noKey')}
         </Text>
       ) : (
         <>
           <Text className="mt-2 ml-1 text-xs text-gray-500 dark:text-gray-400">
-            For a Base without Wi-Fi or a SIM. Stand near it: the phone joins its Wi-Fi, takes the detections and
-            uploads them to Wildlife Network once it has internet again.
+            {t('collect.intro')}
           </Text>
           {askCode ? (
             <TextInput
               className="mt-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3.5 text-gray-900 dark:text-gray-50"
               value={typedCode}
               onChangeText={setTypedCode}
-              placeholder="Setup code from the label, e.g. ABCD EFGH"
+              placeholder={t('collect.codePlaceholder')}
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={11}
-              accessibilityLabel="Setup code from the label"
+              accessibilityLabel={t('collect.codeLabel')}
             />
           ) : null}
 
           {phase === 'manual-join' && code ? (
             <View className="mt-3 rounded-2xl bg-white dark:bg-gray-900 p-4">
               <Text className="text-sm text-gray-800 dark:text-gray-100">
-                1. Open {Platform.OS === 'ios' ? 'Settings, then Wi-Fi' : 'Settings, then Wi-Fi (or Network and internet)'}.
+                {t('join.step1', { path: Platform.OS === 'ios' ? t('join.pathIos') : t('join.pathAndroid') })}
               </Text>
-              <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">2. Tap this network:</Text>
-              <Text selectable className="mt-1 ml-4 text-[15px] font-semibold text-gray-900 dark:text-gray-50">{base.ssid || 'Wildlife Network-XXXX (on the label)'}</Text>
-              <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">3. Enter this password:</Text>
+              <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">{t('join.step2')}</Text>
+              <Text selectable className="mt-1 ml-4 text-[15px] font-semibold text-gray-900 dark:text-gray-50">{base.ssid || t('collect.ssidOnLabel')}</Text>
+              <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">{t('join.step3')}</Text>
               <Text selectable className="mt-1 ml-4 font-mono text-[15px] text-gray-900 dark:text-gray-50">{hotspotPassword(code)}</Text>
-              <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">4. Come back to BirdEcho. Collecting starts by itself once the Base answers.</Text>
+              <Text className="mt-2 text-sm text-gray-800 dark:text-gray-100">{t('join.step4Collect')}</Text>
               {waitTimedOut ? (
-                <Text className="mt-3 text-sm text-amber-700 dark:text-amber-300">The Base has not answered yet. Check the Wi-Fi and stand closer, then tap Try again.</Text>
+                <Text className="mt-3 text-sm text-amber-700 dark:text-amber-300">{t('collect.noAnswer')}</Text>
               ) : (
                 <View className="mt-3 flex-row items-center">
                   <ActivityIndicator color="#347F57" />
-                  <Text className="ml-3 text-sm text-gray-600 dark:text-gray-300">Waiting for the Base</Text>
+                  <Text className="ml-3 text-sm text-gray-600 dark:text-gray-300">{t('collect.waitingBase')}</Text>
                 </View>
               )}
               <View className="mt-3 flex-row gap-4">
                 <Pressable accessibilityRole="button" onPress={() => setWaitRun((n) => n + 1)}>
-                  <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Try again</Text>
+                  <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('collect.tryAgain')}</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" onPress={() => setPhase('idle')}>
-                  <Text className="text-sm font-semibold text-gray-600 dark:text-gray-300">Cancel</Text>
+                  <Text className="text-sm font-semibold text-gray-600 dark:text-gray-300">{t('common.cancel')}</Text>
                 </Pressable>
               </View>
             </View>
@@ -285,12 +284,12 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
               <ActivityIndicator color="#347F57" />
               <Text className="ml-3 flex-1 text-sm text-gray-700 dark:text-gray-200">
                 {phase === 'joining'
-                  ? 'Joining the Base\'s Wi-Fi. Approve the connection when Android asks.'
+                  ? t('collect.joining')
                   : phase === 'bluetooth'
                     ? `Bluetooth: ${bleStep}`
                   : phase === 'uploading'
-                    ? 'Uploading to Wildlife Network'
-                    : `Collecting: ${progress.batches} batches, ${progress.collected} detections`}
+                    ? t('collect.uploading')
+                    : t('collect.progress', { batches: progress.batches, count: progress.collected })}
               </Text>
             </View>
           ) : null}
@@ -300,7 +299,7 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
 
           {phase === 'idle' ? (
             <Pressable accessibilityRole="button" className="mt-3 items-center rounded-2xl bg-green-700 py-3.5 active:opacity-75" onPress={() => void start()}>
-              <Text className="text-base font-semibold text-white">Collect detections</Text>
+              <Text className="text-base font-semibold text-white">{t('collect.title')}</Text>
             </Pressable>
           ) : null}
           {phase === 'idle' ? (
@@ -310,17 +309,16 @@ export default function CollectDetections({ base, onBaseChange }: { base: Manage
                 className="mt-2 items-center rounded-2xl border border-green-700 py-3 active:opacity-75"
                 onPress={() => void startBluetooth()}
               >
-                <Text className="text-base font-semibold text-green-700 dark:text-green-300">Collect over Bluetooth</Text>
+                <Text className="text-base font-semibold text-green-700 dark:text-green-300">{t('collect.overBluetooth')}</Text>
               </Pressable>
               <Text className="mt-1 ml-1 text-xs text-gray-500 dark:text-gray-400">
-                No need to change Wi-Fi: stand within about 10 m of the Base. BirdEcho uses Bluetooth only to talk to
-                your own Base, and asks for permission the first time.
+                {t('collect.bleHint')}
               </Text>
             </>
           ) : null}
           {phase === 'idle' && (waiting ?? 0) > 0 ? (
             <Pressable accessibilityRole="button" className="mt-2 items-center py-2 active:opacity-75" onPress={() => void upload()}>
-              <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Upload now</Text>
+              <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('collect.uploadNow')}</Text>
             </Pressable>
           ) : null}
         </>

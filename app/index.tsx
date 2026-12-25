@@ -5,8 +5,11 @@ import { useStationStore } from '../src/stores/stationStore';
 import { getBases } from '../src/lib/secureStorage';
 import { startRoute } from '../src/lib/baseStation';
 import { TUTORIAL_VIDEO_URL } from '../src/lib/links';
+import { t } from '../src/i18n';
+import { useLanguage } from '../src/stores/languageStore';
 
 export default function HomeScreen() {
+  useLanguage();
   // Use isConnected (covers both BirdWeather and BirdNET-Go) instead of stationId
   // which is only set for BirdWeather connections.
   const isConnected = useStationStore((s) => s.isConnected);
@@ -21,7 +24,7 @@ export default function HomeScreen() {
   }, [isConnected]);
 
   // Auto-navigate once the store has hydrated: the Feed with a station, Settings when only Bases are saved.
-  // This avoids the user having to tap "View recent sightings" every time they open the app. Only while this
+  // This avoids the user having to tap t('home.viewSightings') every time they open the app. Only while this
   // screen is in front, so a flow pushed on top (Add a Base, Connect) is not replaced when it adds a station.
   useEffect(() => {
     if (loading || baseCount === null || !navigation.isFocused()) return;
@@ -44,7 +47,7 @@ export default function HomeScreen() {
         <Image source={require('../assets/icon.png')} className="h-24 w-24 rounded-3xl" />
         <Text className="mt-6 text-4xl font-bold text-white">BirdEcho</Text>
         <Text className="mt-2 text-base text-green-200 text-center">
-          Your backyard bird station, on your phone.
+          {t('home.tagline')}
         </Text>
         {isConnected ? (
           <Text className="mt-6 text-sm font-semibold uppercase tracking-widest text-gold-400">
@@ -60,10 +63,10 @@ export default function HomeScreen() {
               className="items-center rounded-2xl bg-gold-500 py-4 active:opacity-80"
               onPress={() => router.replace('/(tabs)')}
             >
-              <Text className="text-base font-bold text-green-950">View recent sightings</Text>
+              <Text className="text-base font-bold text-green-950">{t('home.viewSightings')}</Text>
             </Pressable>
             <Pressable className="mt-3 items-center py-2 active:opacity-75" onPress={() => disconnect()}>
-              <Text className="text-sm text-green-200">Disconnect</Text>
+              <Text className="text-sm text-green-200">{t('home.disconnect')}</Text>
             </Pressable>
           </>
         ) : (
@@ -71,7 +74,7 @@ export default function HomeScreen() {
             className="items-center rounded-2xl bg-gold-500 py-4 active:opacity-80"
             onPress={() => router.push('/onboarding')}
           >
-            <Text className="text-base font-bold text-green-950">Connect your station</Text>
+            <Text className="text-base font-bold text-green-950">{t('common.connectYourStation')}</Text>
           </Pressable>
         )}
         <Pressable
@@ -79,7 +82,7 @@ export default function HomeScreen() {
           className="mt-3 items-center py-2 active:opacity-75"
           onPress={() => Linking.openURL(TUTORIAL_VIDEO_URL)}
         >
-          <Text className="text-sm text-green-200">New here? Watch the 6 minute video guide</Text>
+          <Text className="text-sm text-green-200">{t('home.videoGuide')}</Text>
         </Pressable>
       </View>
     </View>

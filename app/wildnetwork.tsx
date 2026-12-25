@@ -15,11 +15,14 @@ import {
 } from '../src/lib/wildnetwork';
 import { getBaseInfo } from '../src/lib/baseApi';
 import { baseApiUrlFor, isBaseStation } from '../src/lib/baseStation';
+import { t } from '../src/i18n';
+import { useLanguage } from '../src/stores/languageStore';
 
 type BirdWeatherAnswer = 'unknown' | 'yes' | 'no';
 
 /** Approximate station location, used for Wildlife Network's "near you" lists (5 degree squares). */
 function AreaSection() {
+  useLanguage();
   const station = useStationStore((s) => s.stations.find((st) => st.id === s.activeStationId) ?? null);
   const setStationLocation = useStationStore((s) => s.setStationLocation);
   const [lat, setLat] = useState(station?.latitude?.toString() ?? '');
@@ -33,10 +36,9 @@ function AreaSection() {
 
   return (
     <View className="mb-8">
-      <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Station area</Text>
+      <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{t('area.title')}</Text>
       <Text className="mb-3 text-sm text-gray-600 dark:text-gray-300">
-        Used for the Near you list on the Stats tab. One decimal place is plenty: Wildlife Network works
-        in 5 degree squares. It stays on this phone.
+        {t('area.intro')}
       </Text>
       <Pressable
         className="mb-3 self-start"
@@ -47,12 +49,12 @@ function AreaSection() {
           })
         }
       >
-        <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Use my approximate area</Text>
+        <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('area.useApprox')}</Text>
       </Pressable>
       <View className="mb-3 flex-row gap-3">
-        <TextInput className={input} placeholder="Latitude, e.g. 51.5" keyboardType="numbers-and-punctuation"
+        <TextInput className={input} placeholder={t('area.latPlaceholder')} keyboardType="numbers-and-punctuation"
           value={lat} onChangeText={(t) => { setLat(t); setSaved(false); }} />
-        <TextInput className={input} placeholder="Longitude, e.g. -0.1" keyboardType="numbers-and-punctuation"
+        <TextInput className={input} placeholder={t('area.lonPlaceholder')} keyboardType="numbers-and-punctuation"
           value={lon} onChangeText={(t) => { setLon(t); setSaved(false); }} />
       </View>
       <Pressable
@@ -60,13 +62,14 @@ function AreaSection() {
         disabled={!valid}
         onPress={() => void setStationLocation(station.id, latN, lonN).then(() => setSaved(true))}
       >
-        <Text className="text-sm font-semibold text-white">{saved ? 'Saved' : 'Save area'}</Text>
+        <Text className="text-sm font-semibold text-white">{saved ? t('area.saved') : t('area.save')}</Text>
       </Pressable>
     </View>
   );
 }
 
 export default function WildNetworkScreen() {
+  useLanguage();
   const station = useStationStore((s) => s.stations.find((st) => st.id === s.activeStationId) ?? null);
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -109,14 +112,13 @@ export default function WildNetworkScreen() {
     return (
       <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950">
         <View className="px-5 pt-6 pb-10">
-          <Text className="mb-2 text-xl font-bold text-gray-900 dark:text-white">This Base already shares its detections</Text>
+          <Text className="mb-2 text-xl font-bold text-gray-900 dark:text-white">{t('settings.baseShares')}</Text>
           <Text className="mb-6 text-sm text-gray-600 dark:text-gray-300">
-            {station.stationName} runs on a Wildlife Network Base, which sends its detections to Wildlife Network
-            itself. Registering it again here would count every detection twice, so there is nothing to set up.
+            {t('share.runsOnBase', { station: station.stationName })}
           </Text>
           <AreaSection />
           <Pressable onPress={() => void Linking.openURL(WILDNETWORK_BASE)}>
-            <Text className="text-sm font-medium text-green-700">Open the Wildlife Network map</Text>
+            <Text className="text-sm font-medium text-green-700">{t('wn.openMap')}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -129,8 +131,7 @@ export default function WildNetworkScreen() {
         <View className="px-5 pt-6 pb-10">
           <AreaSection />
           <Text className="text-sm text-gray-500">
-            Sharing with Wildlife Network works for BirdNET-Pi and BirdNET-Go stations. Stations on
-            BirdWeather are already included on the Wildlife Network map.
+            {t('share.onlyPiGo')}
           </Text>
         </View>
       </ScrollView>
@@ -148,7 +149,7 @@ export default function WildNetworkScreen() {
       setDeviceId(reg.deviceId);
       return reg;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Registration failed.');
+      setError(e instanceof Error ? e.message : t('diy.failed'));
       return null;
     }
   }
@@ -177,12 +178,10 @@ export default function WildNetworkScreen() {
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950">
       <View className="px-5 pt-6 pb-10">
         <Text className="mb-2 text-xl font-bold text-gray-900 dark:text-white">
-          Share with Wildlife Network
+          {t('share.title')}
         </Text>
         <Text className="mb-6 text-sm text-gray-600 dark:text-gray-300">
-          Wildlife Network is a free, open map of where birds and animals are and where they are
-          going. Your station can add its detections. A small agent on your Pi sends them; your
-          location is rounded to about 1 km before anything leaves the Pi.
+          {t('share.intro')}
         </Text>
 
         <AreaSection />
@@ -194,16 +193,14 @@ export default function WildNetworkScreen() {
             {phoneShare}
             {canPhoneShare ? (
               <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Or send around the clock
+                {t('share.orAroundClock')}
               </Text>
             ) : null}
             <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Run this on your Pi
+              {t('share.runOnPi')}
             </Text>
             <Text className="mb-3 text-sm text-gray-600 dark:text-gray-300">
-              Open a terminal on the Pi running {station.stationName} (for example over SSH) and
-              paste this command. It installs the agent and starts sending. Run it on the computer that runs
-              BirdNET, not on this phone. Below, this page shows when the first detections arrive.
+              {t('share.terminal', { station: station.stationName })}
             </Text>
             <View className="mb-3 rounded-2xl bg-white dark:bg-gray-900 p-4">
               <Text selectable className="font-mono text-xs text-gray-800 dark:text-gray-200">
@@ -214,18 +211,17 @@ export default function WildNetworkScreen() {
               className="mb-3 items-center rounded-2xl bg-green-700 py-3.5 active:opacity-75"
               onPress={() => void Share.share({ message: command })}
             >
-              <Text className="text-sm font-semibold text-white">Share or copy command</Text>
+              <Text className="text-sm font-semibold text-white">{t('share.shareCommand')}</Text>
             </Pressable>
             <Text className="mb-6 px-1 text-xs text-gray-400">
-              The command contains this station&apos;s device key. Keep it to yourself and run it on
-              one Pi only.
+              {t('share.keyWarning')}
             </Text>
             {deviceId ? <StationStatus deviceId={deviceId} /> : null}
           </>
         ) : (
           <>
             <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Does this station upload to BirdWeather?
+              {t('share.askBirdWeather')}
             </Text>
             <View className="mb-4 flex-row rounded-2xl bg-gray-200 dark:bg-gray-800 p-1">
               {(['yes', 'no'] as const).map((a) => (
@@ -241,7 +237,7 @@ export default function WildNetworkScreen() {
                       uploadsToBirdWeather === a ? 'text-gray-900 dark:text-gray-50' : 'text-gray-600 dark:text-gray-300'
                     }`}
                   >
-                    {a}
+                    {t(`common.${a}`)}
                   </Text>
                 </Pressable>
               ))}
@@ -249,8 +245,7 @@ export default function WildNetworkScreen() {
 
             {uploadsToBirdWeather === 'yes' && (
               <Text className="mb-6 text-sm text-gray-600 dark:text-gray-300">
-                You are already on the map. Wildlife Network includes BirdWeather stations
-                automatically, so installing the agent as well would count your detections twice.
+                {t('share.alreadyOnMap')}
               </Text>
             )}
 
@@ -259,7 +254,7 @@ export default function WildNetworkScreen() {
                 {phoneShare}
                 {canPhoneShare ? (
                   <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Or install on the station, to send around the clock
+                    {t('share.orInstall')}
                   </Text>
                 ) : null}
                 <Pressable
@@ -270,12 +265,11 @@ export default function WildNetworkScreen() {
                   {busy ? (
                     <ActivityIndicator color="#fff" />
                   ) : (
-                    <Text className="text-sm font-semibold text-white">Get install command</Text>
+                    <Text className="text-sm font-semibold text-white">{t('share.getCommand')}</Text>
                   )}
                 </Pressable>
                 <Text className="mb-6 px-1 text-xs text-gray-400">
-                  This registers {station.stationName} with Wildlife Network and creates a device key
-                  for it. Nothing else is sent from your phone.
+                  {t('share.registers', { station: station.stationName })}
                 </Text>
               </>
             )}
@@ -285,10 +279,10 @@ export default function WildNetworkScreen() {
         )}
 
         <Pressable onPress={() => void Linking.openURL(WILDNETWORK_CONTRIBUTE_URL)}>
-          <Text className="text-sm font-medium text-green-700">Full setup guide</Text>
+          <Text className="text-sm font-medium text-green-700">{t('share.fullGuide')}</Text>
         </Pressable>
         <Pressable className="mt-3" onPress={() => void Linking.openURL(WILDNETWORK_BASE)}>
-          <Text className="text-sm font-medium text-green-700">Open the Wildlife Network map</Text>
+          <Text className="text-sm font-medium text-green-700">{t('wn.openMap')}</Text>
         </Pressable>
       </View>
     </ScrollView>

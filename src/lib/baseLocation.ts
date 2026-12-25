@@ -4,6 +4,7 @@
  * under the Node test runner.
  */
 import { BaseError, normalizeSetupCode, roundCoord, type BaseConfig } from './baseApi';
+import { t } from '../i18n';
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -19,9 +20,9 @@ function num(s: string): number | null {
 export function parseLocation(lat: string, lon: string): Parsed<{ latitude: number; longitude: number }> {
   const la = num(lat);
   const lo = num(lon);
-  if (la == null || lo == null) return { ok: false, error: 'Enter the latitude and longitude as numbers, for example 13.08 and 80.27.' };
-  if (la < -90 || la > 90) return { ok: false, error: 'Latitude must be between -90 and 90.' };
-  if (lo < -180 || lo > 180) return { ok: false, error: 'Longitude must be between -180 and 180.' };
+  if (la == null || lo == null) return { ok: false, error: t('location.numbers') };
+  if (la < -90 || la > 90) return { ok: false, error: t('location.latRange') };
+  if (lo < -180 || lo > 180) return { ok: false, error: t('location.lonRange') };
   return { ok: true, value: { latitude: roundCoord(la), longitude: roundCoord(lo) } };
 }
 
@@ -29,10 +30,10 @@ export function parseLocation(lat: string, lon: string): Parsed<{ latitude: numb
 export function pickSetupCode(saved: string | null | undefined, typed: string): Parsed<string> {
   if (typed.trim()) {
     const code = normalizeSetupCode(typed);
-    return code ? { ok: true, value: code } : { ok: false, error: 'The setup code is 8 letters and digits, printed on the label.' };
+    return code ? { ok: true, value: code } : { ok: false, error: t('addBase.codeFormat') };
   }
   const code = saved ? normalizeSetupCode(saved) : null;
-  return code ? { ok: true, value: code } : { ok: false, error: 'Enter the setup code from the label on the Base.' };
+  return code ? { ok: true, value: code } : { ok: false, error: t('location.enterCode') };
 }
 
 export interface LocationRequest {
@@ -50,24 +51,23 @@ export function buildLocationRequest(lat: string, lon: string, savedCode: string
 }
 
 /** Shown before saving. */
-export const LOCATION_CHANGE_NOTE =
-  'Detections from before keep their old place. New detections use the new location. The map updates after the next detection.';
+export const locationChangeNote = () => t('location.note');
 
 /** What to tell the user when saving failed, and whether to ask for the setup code. */
 export function locationErrorMessage(e: unknown): { message: string; askForCode: boolean } {
   if (e instanceof BaseError) {
-    if (e.status === 403) return { message: 'The setup code is not right. Check the label on the Base, or wildnetwork-setup.txt on its SD card.', askForCode: true };
+    if (e.status === 403) return { message: t('location.badCodeSd'), askForCode: true };
     if (e.status === 0) {
-      return { message: 'Could not reach the Base. Check that the phone is on the Base’s Wi-Fi or the same Wi-Fi as the Base, then try again.', askForCode: false };
+      return { message: t('location.unreachable'), askForCode: false };
     }
     return { message: e.message, askForCode: false };
   }
-  return { message: e instanceof Error ? e.message : 'Something went wrong.', askForCode: false };
+  return { message: e instanceof Error ? e.message : t('common.wentWrong'), askForCode: false };
 }
 
 /** "13.08, 80.27", or "not set" when the Base has no location yet. */
 export function formatLocation(lat: number | null | undefined, lon: number | null | undefined): string {
-  return lat == null || lon == null ? 'not set' : `${lat}, ${lon}`;
+  return lat == null || lon == null ? t('location.notSet') : `${lat}, ${lon}`;
 }
 
 // ─── This phone's location (GPS, with the approximate area as a fallback) ─────────────
@@ -84,15 +84,6 @@ export type PhoneLocation =
   | { ok: true; lat: string; lon: string; source: 'gps' | 'area'; note: string }
   | { ok: false; error: string };
 
-const WHY_NO_GPS: Record<Extract<PhoneFix, { kind: 'failed' }>['reason'], string> = {
-  denied: 'BirdEcho is not allowed to use this phone’s location (you can allow it in Settings)',
-  off: 'Location is turned off on this phone',
-  timeout: 'The phone could not get a GPS position in time',
-  unavailable: 'The phone could not get a GPS position',
-  unsupported: 'This version of BirdEcho does not read GPS',
-};
-
-const SHARED = 'Only a position rounded to about 1 km is sent to the Base and shared.';
 
 function inRange(lat: number, lon: number): boolean {
   return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
@@ -105,24 +96,24 @@ function inRange(lat: number, lon: number): boolean {
 export function phoneLocationResult(fix: PhoneFix, area: PhoneArea): PhoneLocation {
   if (fix.kind === 'gps' && inRange(fix.latitude, fix.longitude)) {
     const acc = fix.accuracy != null && Number.isFinite(fix.accuracy) && fix.accuracy > 0 ? fix.accuracy : null;
-    const within = acc == null ? '' : acc < 1000 ? ` (within about ${Math.max(10, Math.round(acc / 10) * 10)} m)` : ` (within about ${Math.round(acc / 1000)} km)`;
+    const within = acc == null ? '' : acc < 1000 ? ` (${t('gps.withinM', { value: Math.max(10, Math.round(acc / 10) * 10) })})` : ` (${t('gps.withinKm', { value: Math.round(acc / 1000) })})`;
     return {
       ok: true,
       lat: String(roundCoord(fix.latitude)),
       lon: String(roundCoord(fix.longitude)),
       source: 'gps',
-      note: `From this phone’s location${within}. Adjust it if the Base stands somewhere else. ${SHARED}`,
+      note: `${t('gps.fromPhone', { within })} ${t('gps.shared')}`,
     };
   }
-  const why = fix.kind === 'failed' ? WHY_NO_GPS[fix.reason] : 'The phone gave a position that is not valid';
+  const why = fix.kind === 'failed' ? t(`gps.${fix.reason}`) : t('gps.invalid');
   if (area && inRange(area.lat, area.lon)) {
     return {
       ok: true,
       lat: String(area.lat),
       lon: String(area.lon),
       source: 'area',
-      note: `${why}, so this is the phone’s approximate area (about 100 km). Adjust it to where the Base stands. ${SHARED}`,
+      note: `${t('gps.area', { why })} ${t('gps.shared')}`,
     };
   }
-  return { ok: false, error: `${why}. Enter the latitude and longitude instead.` };
+  return { ok: false, error: t('gps.enterManually', { why }) };
 }

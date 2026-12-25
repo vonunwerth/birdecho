@@ -13,6 +13,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WILDNETWORK_BASE } from './wildnetwork';
+import { t } from '../i18n';
 
 export const MIN_CONFIDENCE = 0.7;
 /** The first share goes back this far; after that, only what is new. */
@@ -155,8 +156,8 @@ export type ShareResult =
   | { ok: false; problem: string; sent: number; lastId: number | null; lastTime: string | null };
 
 /** Upload one station's new detections. Never throws. */
-export async function shareOnce(t: ShareTarget, state: ShareState, f: typeof fetch = fetch, now = Date.now()): Promise<ShareResult> {
-  const base = t.hostUrl.replace(/\/+$/, '');
+export async function shareOnce(target: ShareTarget, state: ShareState, f: typeof fetch = fetch, now = Date.now()): Promise<ShareResult> {
+  const base = target.hostUrl.replace(/\/+$/, '');
   let items: BngItem[];
   try {
     items = await readNew(async (offset) => {
@@ -166,31 +167,31 @@ export async function shareOnce(t: ShareTarget, state: ShareState, f: typeof fet
       return Array.isArray(j.data) ? j.data : [];
     }, state.lastId, now);
   } catch {
-    return { ok: false, problem: 'The station did not answer. BirdEcho sends when this phone is on the same Wi-Fi as the station.', sent: 0, lastId: state.lastId, lastTime: state.lastTime };
+    return { ok: false, problem: t('phoneShare.noAnswer'), sent: 0, lastId: state.lastId, lastTime: state.lastTime };
   }
   const fallback = state.lat != null && state.lon != null ? { lat: state.lat, lon: state.lon } : null;
   let lastId = state.lastId, lastTime = state.lastTime, sent = 0;
   for (let i = 0; i < items.length; i += BATCH) {
     const chunk = items.slice(i, i + BATCH);
-    const events = chunk.map((d) => toWdx(d, { stationId: t.deviceId, stationName: t.stationName, appVersion: t.appVersion, fallback })).filter(Boolean);
+    const events = chunk.map((d) => toWdx(d, { stationId: target.deviceId, stationName: target.stationName, appVersion: target.appVersion, fallback })).filter(Boolean);
     if (!events.length && chunk.some((d) => d.confidence >= MIN_CONFIDENCE && d.verified !== 'false_positive' && !d.unlikely)) {
-      return { ok: false, problem: 'The station does not say where it is. Set the station location below.', sent, lastId, lastTime };
+      return { ok: false, problem: t('phoneShare.noLocation'), sent, lastId, lastTime };
     }
     if (events.length) {
       let res: Response;
       try {
         res = await f(`${WILDNETWORK_BASE}/api/v1/events`, {
           method: 'POST',
-          headers: { authorization: `Bearer ${t.apiKey}`, 'content-type': 'application/json', accept: 'application/json' },
+          headers: { authorization: `Bearer ${target.apiKey}`, 'content-type': 'application/json', accept: 'application/json' },
           body: JSON.stringify(events),
         });
       } catch {
-        return { ok: false, problem: 'This needs internet as well. BirdEcho tries again next time.', sent, lastId, lastTime };
+        return { ok: false, problem: t('phoneShare.offline'), sent, lastId, lastTime };
       }
-      if (res.status === 401 || res.status === 403) return { ok: false, problem: 'Wildlife Network did not accept this station’s key.', sent, lastId, lastTime };
-      if (!res.ok) return { ok: false, problem: 'Wildlife Network could not take the detections right now. BirdEcho tries again later.', sent, lastId, lastTime };
+      if (res.status === 401 || res.status === 403) return { ok: false, problem: t('phoneShare.badKey'), sent, lastId, lastTime };
+      if (!res.ok) return { ok: false, problem: t('phoneShare.later'), sent, lastId, lastTime };
       const j = (await res.json().catch(() => ({}))) as { received?: number; rejected?: number };
-      if (!j.received && j.rejected) return { ok: false, problem: 'Wildlife Network turned the detections down. Please tell us through Feedback.', sent, lastId, lastTime };
+      if (!j.received && j.rejected) return { ok: false, problem: t('phoneShare.rejected'), sent, lastId, lastTime };
       sent += j.received ?? events.length;
     }
     const last = chunk[chunk.length - 1]!;

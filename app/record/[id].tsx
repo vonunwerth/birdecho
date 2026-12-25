@@ -17,6 +17,9 @@ import ViewShot from 'react-native-view-shot';
 import { useApiAdapter } from '../../src/hooks/useApiAdapter';
 import { useStationStore } from '../../src/stores/stationStore';
 import { formatDateTime } from '../../src/lib/formatDate';
+import { onPlaybackStatus } from '../../src/lib/playback';
+import { t } from '../../src/i18n';
+import { useLanguage } from '../../src/stores/languageStore';
 
 const { width } = Dimensions.get('window');
 
@@ -27,6 +30,7 @@ function confidenceColor(confidence: number): string {
 }
 
 export default function RecordDetailScreen() {
+  useLanguage();
   const { id } = useLocalSearchParams<{ id: string }>();
   const adapter = useApiAdapter();
   const stationName = useStationStore((s) => s.stationName);
@@ -75,9 +79,7 @@ export default function RecordDetailScreen() {
         await newSound.unloadAsync();
         return;
       }
-      newSound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded && status.didJustFinish) setPlaying(false);
-      });
+      newSound.setOnPlaybackStatusUpdate(onPlaybackStatus(newSound, setPlaying));
       setSound(newSound);
       setPlaying(true);
     } finally {
@@ -95,7 +97,7 @@ export default function RecordDetailScreen() {
         await Sharing.shareAsync(uri, { mimeType: 'image/png' });
       }
     } catch {
-      setShareError('Could not share sighting. Please try again.');
+      setShareError(t('record.shareFailed'));
     } finally {
       setShareLoading(false);
     }
@@ -112,7 +114,7 @@ export default function RecordDetailScreen() {
   if (isError || !record) {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50 dark:bg-gray-950">
-        <Text className="text-gray-500 dark:text-gray-400">Could not load this sighting.</Text>
+        <Text className="text-gray-500 dark:text-gray-400">{t('record.loadFailed')}</Text>
       </View>
     );
   }
@@ -131,7 +133,7 @@ export default function RecordDetailScreen() {
           <View className="mt-3 flex-row items-center gap-3">
             <View className={`rounded-full px-3 py-1 ${confidenceColor(record.confidence)}`}>
               <Text className="text-sm font-semibold text-white">
-                {Math.round(record.confidence * 100)}% confidence
+                {t('record.confidence', { percent: Math.round(record.confidence * 100) })}
               </Text>
             </View>
           </View>
@@ -153,7 +155,7 @@ export default function RecordDetailScreen() {
               <ActivityIndicator color="#fff" size="small" />
             ) : (
               <Text className="text-base font-semibold text-white">
-                {playing ? '⏸ Pause' : '▶ Play recording'}
+                {playing ? t('record.pause') : t('record.play')}
               </Text>
             )}
           </Pressable>
@@ -166,7 +168,7 @@ export default function RecordDetailScreen() {
           {shareLoading ? (
             <ActivityIndicator color="#5B5A52" size="small" />
           ) : (
-            <Text className="text-base font-semibold text-gray-700 dark:text-gray-200">Share sighting</Text>
+            <Text className="text-base font-semibold text-gray-700 dark:text-gray-200">{t('record.share')}</Text>
           )}
         </Pressable>
         {shareError ? (

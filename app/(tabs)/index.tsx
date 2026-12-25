@@ -22,6 +22,8 @@ import { scheduleLocalNotification } from '../../src/lib/notifications';
 import { saveWidgetData, WIDGET_NAME } from '../../src/widgetTaskHandler';
 import { BirdStationWidget } from '../../src/widgets/BirdStationWidget';
 import type { Detection } from '../../src/types/birdweather';
+import { t } from '../../src/i18n';
+import { useLanguage } from '../../src/stores/languageStore';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -33,6 +35,7 @@ function newestRemote(records: Detection[]): string | undefined {
 }
 
 export default function FeedScreen() {
+  useLanguage();
   const isConnected = useStationStore((s) => s.isConnected);
   const stationName = useStationStore((s) => s.stationName);
   const stationTimezone = useStationStore((s) => s.stationTimezone) ?? undefined;
@@ -120,7 +123,7 @@ export default function FeedScreen() {
       const last = lastNotifiedRef.current[r.speciesId] ?? 0;
       if (now - last < DAY_MS) return;
       lastNotifiedRef.current[r.speciesId] = now;
-      scheduleLocalNotification(r.commonName, 'Seen at your station just now.');
+      scheduleLocalNotification(r.commonName, t('feed.seenNow'));
     });
   }, [records, favSpeciesIds]);
 
@@ -137,7 +140,7 @@ export default function FeedScreen() {
       const last = lastNotifiedRef.current[key] ?? 0;
       if (now - last < DAY_MS) return;
       lastNotifiedRef.current[key] = now;
-      scheduleLocalNotification(`Rare: ${r.commonName}`, 'A species you marked as rare was just detected.');
+      scheduleLocalNotification(t('feed.rareTitle', { name: r.commonName }), t('feed.rareBody'));
     });
   }, [records, rareAlertsEnabled, rareSpeciesIds]);
 
@@ -199,14 +202,14 @@ export default function FeedScreen() {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50 dark:bg-gray-950 px-8">
         <Text className="text-center text-base text-gray-500 dark:text-gray-400">
-          No station to show. Add a device to see its detections here.
+          {t('feed.noStation')}
         </Text>
         <Pressable
           accessibilityRole="button"
           className="mt-4 rounded-2xl bg-green-700 px-6 py-3 active:opacity-75"
           onPress={() => router.push('/onboarding')}
         >
-          <Text className="text-sm font-semibold text-white">Add a device</Text>
+          <Text className="text-sm font-semibold text-white">{t('common.addDevice')}</Text>
         </Pressable>
       </View>
     );
@@ -225,7 +228,7 @@ export default function FeedScreen() {
       <ErrorState
         error={error instanceof Error ? error : null}
         onRetry={refetch}
-        subject="sightings"
+        subject={t('error.subject.sightings')}
       />
     );
   }
@@ -237,17 +240,17 @@ export default function FeedScreen() {
         <View className="mx-4 mt-3 rounded-2xl bg-white dark:bg-gray-900 p-3">
           <Text className="text-sm font-semibold text-gray-900 dark:text-gray-50">
             {remote.state === 'ready'
-              ? 'Station out of reach, showing detections from Wildlife Network'
-              : `${stationName ?? 'Your station'} is not reachable on this network`}
+              ? t('feed.outOfReachRemote')
+              : t('feed.notReachable', { station: stationName ?? t('feed.yourStationCap') })}
           </Text>
           <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
             {remote.state === 'loading'
-              ? 'Loading its detections from Wildlife Network.'
+              ? t('feed.loadingRemote')
               : remote.state === 'error'
-                ? 'Wildlife Network could not be reached either. Showing the detections already on this phone.'
+                ? t('feed.remoteError')
                 : remote.state === 'unknown'
-                  ? 'Its detections could not be found on Wildlife Network yet. Showing the detections already on this phone.'
-                  : [freshnessNote(newestRemote(remote.records), remote.checkedAt), 'Recordings play only on the same Wi-Fi as the station.']
+                  ? t('feed.remoteUnknown')
+                  : [freshnessNote(newestRemote(remote.records), remote.checkedAt), t('feed.sameWifiOnly')]
                       .filter(Boolean)
                       .join(' ')}
           </Text>
@@ -255,7 +258,7 @@ export default function FeedScreen() {
       ) : isLoading && remoteShown ? (
         <View className="mx-4 mt-3 rounded-2xl bg-white dark:bg-gray-900 p-3">
           <Text className="text-sm font-semibold text-gray-900 dark:text-gray-50">
-            Connecting to {stationName ?? 'your station'}, showing detections from Wildlife Network meanwhile
+            {t('feed.connecting', { station: stationName ?? t('feed.yourStation') })}
           </Text>
         </View>
       ) : null}
@@ -275,9 +278,9 @@ export default function FeedScreen() {
             <Text className="text-center text-base text-gray-400 dark:text-gray-500">
               {unreachable && remote.state === 'ready'
                 ? remote.hasKey
-                  ? 'No detections from this station on Wildlife Network in the last 7 days.'
-                  : 'No detections from this station on Wildlife Network in the last 7 days. A test Base shares its detections only with the phone that set it up.'
-                : 'No recent sightings from your station yet.'}
+                  ? t('feed.noneRemoteKey')
+                  : t('feed.noneRemoteNoKey')
+                : t('feed.empty')}
             </Text>
           </View>
         )}

@@ -2,11 +2,14 @@ import { View, Text } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useApiAdapter } from '../hooks/useApiAdapter';
 import { useStationStore } from '../stores/stationStore';
+import { formatLocale, t } from '../i18n';
 import { formatTime } from '../lib/formatDate';
 import type { Detection } from '../types/birdweather';
+import { useLanguage } from '../stores/languageStore';
 
 /** Feed header: today's totals from the station's stats plus the latest detection. */
 export default function TodayCard({ latest, timezone }: { latest?: Detection; timezone?: string }) {
+  useLanguage();
   const adapter = useApiAdapter();
   const isConnected = useStationStore((s) => s.isConnected);
   // Same key as the Stats tab, so the two share one request.
@@ -18,20 +21,20 @@ export default function TodayCard({ latest, timezone }: { latest?: Detection; ti
 
   return (
     <View className="mx-4 mt-2 mb-3 rounded-3xl bg-green-900 px-5 py-5">
-      <Text className="text-[11px] font-bold uppercase tracking-widest text-gold-400">Today</Text>
+      <Text className="text-[11px] font-bold uppercase tracking-widest text-gold-400">{t('common.today')}</Text>
       <View className="mt-2 flex-row items-end gap-6">
         <View>
           <Text className="text-4xl font-bold text-white">
-            {stats ? stats.recordsToday.toLocaleString() : '–'}
+            {stats ? stats.recordsToday.toLocaleString(formatLocale()) : '–'}
           </Text>
-          <Text className="text-xs text-green-200">detections</Text>
+          <Text className="text-xs text-green-200">{t('today.detections')}</Text>
         </View>
         <View>
           <Text className="text-4xl font-bold text-white">
-            {stats ? stats.uniqueSpecies.toLocaleString() : '–'}
+            {stats ? stats.uniqueSpecies.toLocaleString(formatLocale()) : '–'}
           </Text>
           <Text className="text-xs text-green-200">
-            {stats?.fromNetworkDays ? `species in ${stats.fromNetworkDays} days` : 'species all time'}
+            {stats?.fromNetworkDays ? t('today.speciesDays', { days: stats.fromNetworkDays }) : t('today.speciesAll')}
           </Text>
         </View>
       </View>
@@ -39,7 +42,7 @@ export default function TodayCard({ latest, timezone }: { latest?: Detection; ti
         <View className="mt-4 flex-row items-center gap-2 rounded-2xl bg-green-800 px-3 py-2">
           <View className="h-2 w-2 rounded-full bg-gold-400" />
           <Text className="flex-1 text-sm text-green-50" numberOfLines={1}>
-            Latest: <Text className="font-semibold text-white">{latest.commonName}</Text>
+            {t('today.latest')} <Text className="font-semibold text-white">{latest.commonName}</Text>
           </Text>
           <Text className="text-xs text-green-200">{formatTime(latest.timestamp, timezone)}</Text>
         </View>

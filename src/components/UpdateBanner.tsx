@@ -1,12 +1,15 @@
 import { View, Text, Pressable, Linking } from 'react-native';
 import { useAppUpdate } from '../hooks/useAppUpdate';
 import { RELEASES_PAGE } from '../lib/appUpdate';
+import { t } from '../i18n';
+import { useLanguage } from '../stores/languageStore';
 
 /**
  * Launch-time "update available" banner for sideloaded Android builds.
  * Renders nothing when there is no newer release or the user dismissed it.
  */
 export default function UpdateBanner() {
+  useLanguage();
   const { update, installing, progress, error, install, dismiss } = useAppUpdate();
 
   if (!update) return null;
@@ -18,10 +21,10 @@ export default function UpdateBanner() {
       <View className="flex-row items-start justify-between">
         <View className="flex-1 mr-3">
           <Text className="text-sm font-semibold text-green-900 dark:text-green-200">
-            Update available — v{update.latestVersion}
+            {t('update.available', { version: update.latestVersion })}
           </Text>
           <Text className="text-xs text-green-700 dark:text-green-400 mt-0.5">
-            You have v{update.currentVersion}
+            {t('update.current', { version: update.currentVersion })}
           </Text>
         </View>
         {!installing ? (
@@ -40,7 +43,7 @@ export default function UpdateBanner() {
             />
           </View>
           <Text className="mt-1 text-xs text-green-700 dark:text-green-400">
-            Downloading… {pct}%
+            {t('update.downloading', { percent: pct })}
           </Text>
         </View>
       ) : (
@@ -49,13 +52,13 @@ export default function UpdateBanner() {
             className="rounded-lg bg-green-700 px-4 py-2 active:opacity-75"
             onPress={install}
           >
-            <Text className="text-sm font-semibold text-white">Download &amp; install</Text>
+            <Text className="text-sm font-semibold text-white">{t('update.install')}</Text>
           </Pressable>
           <Pressable
             className="px-2 py-2 active:opacity-60"
             onPress={() => Linking.openURL(RELEASES_PAGE)}
           >
-            <Text className="text-sm text-green-700 dark:text-green-400">View release</Text>
+            <Text className="text-sm text-green-700 dark:text-green-400">{t('update.release')}</Text>
           </Pressable>
         </View>
       )}

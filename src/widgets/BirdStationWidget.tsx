@@ -13,6 +13,7 @@
  */
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { t } from '../i18n';
 
 export interface BirdStationWidgetProps {
   stationName: string;
@@ -27,14 +28,13 @@ export function BirdStationWidget({
   lastTimestamp,
   detectionCount,
 }: BirdStationWidgetProps) {
+  // The stored placeholder is empty, so it follows the language at draw time.
+  const species = lastSpecies || t('widget.none');
   const subtitleText = lastTimestamp
-    ? `Last seen ${lastTimestamp}`
-    : 'No recent detections';
+    ? t('widget.lastSeen', { time: lastTimestamp })
+    : t('widget.noRecent');
 
-  const countText =
-    detectionCount === 1
-      ? '1 detection today'
-      : `${detectionCount} detections today`;
+  const countText = t('widget.today', { count: detectionCount });
 
   return (
     <FlexWidget
@@ -44,7 +44,7 @@ export function BirdStationWidget({
       // feed rather than landing on the splash screen redirect.
       clickAction="OPEN_URI"
       clickActionData={{ uri: 'birdecho:///(tabs)' }}
-      accessibilityLabel={`BirdEcho: ${lastSpecies} at ${stationName}`}
+      accessibilityLabel={t('widget.label', { species, station: stationName })}
       style={{
         height: 'match_parent',
         width: 'match_parent',
@@ -68,7 +68,7 @@ export function BirdStationWidget({
 
       {/* Latest species */}
       <TextWidget
-        text={lastSpecies}
+        text={species}
         style={{
           fontSize: 18,
           color: '#F5F0E8',

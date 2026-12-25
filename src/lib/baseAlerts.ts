@@ -1,4 +1,5 @@
 import { WILDNETWORK_BASE } from './wildnetwork';
+import { formatLocale, t } from '../i18n';
 
 /**
  * Health email pauses for a Base (the Wildlife Network team is emailed when a running Base loses its microphone
@@ -7,16 +8,16 @@ import { WILDNETWORK_BASE } from './wildnetwork';
 
 export type PauseChoice = 'day' | 'week' | 'month' | 'forever' | 'resume';
 
-/** "Until I turn them back on": the server takes any time up to about 100 years ahead. */
+/** t('pause.forever'): the server takes any time up to about 100 years ahead. */
 export const PAUSE_FOREVER = '2099-01-01T00:00:00Z';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const PAUSE_CHOICES: { choice: PauseChoice; label: string }[] = [
-  { choice: 'day', label: '1 day' },
-  { choice: 'week', label: '1 week' },
-  { choice: 'month', label: '1 month' },
-  { choice: 'forever', label: 'Until I turn them back on' },
+  { choice: 'day', label: t('pause.day') },
+  { choice: 'week', label: t('pause.week') },
+  { choice: 'month', label: t('pause.month') },
+  { choice: 'forever', label: t('pause.forever') },
 ];
 
 /** The alertsPausedUntil value for a choice: an ISO time, or null to turn the emails back on. */
@@ -49,10 +50,10 @@ export function pauseRequest(deviceId: string, apiKey: string, until: string | n
 
 /** What to tell the owner when the request failed: status null means it never reached Wildlife Network. */
 export function pauseError(status: number | null): string {
-  if (status == null) return 'This needs internet. Try again when the phone is online (Wi-Fi or mobile data).';
-  if (status === 401 || status === 403) return 'Wildlife Network did not accept the Base’s key saved on this phone.';
-  if (status === 400 || status === 404 || status === 405) return 'Not available yet, try again later.';
-  return 'Wildlife Network could not save this right now. Try again later.';
+  if (status == null) return t('pause.offline');
+  if (status === 401 || status === 403) return t('pause.badKey');
+  if (status === 400 || status === 404 || status === 405) return t('pause.notAvailable');
+  return t('pause.saveFailed');
 }
 
 /** True when the pause is far enough ahead to mean "until I turn them back on" (2099). */
@@ -69,10 +70,10 @@ export function isPaused(until: string | null | undefined, now: Date = new Date(
 
 /** One line for the Base page. */
 export function pauseLabel(until: string | null | undefined, now: Date = new Date()): string {
-  if (!isPaused(until, now)) return 'Alerts are on. If this Base loses its microphone or runs hot while it is running, the Wildlife Network team is told so they can help. Switching it off is never reported.';
-  if (isOpenEnded(until!)) return 'Alerts are paused until you turn them back on.';
-  const when = new Date(until!).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  return `Alerts are paused until ${when}.`;
+  if (!isPaused(until, now)) return t('pause.on');
+  if (isOpenEnded(until!)) return t('pause.openEnded');
+  const when = new Date(until!).toLocaleString(formatLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return t('pause.until', { when });
 }
 
 export type PauseResult = { ok: true; until: string | null } | { ok: false; status: number | null; error: string };
@@ -153,7 +154,7 @@ export async function requestManageLink(apiKey: string, f: typeof fetch = fetch)
   } catch {
     return { ok: false, error: pauseError(null) };
   }
-  if (res.status === 429) return { ok: false, error: 'Too many tries from this network. Wait an hour and try again.' };
+  if (res.status === 429) return { ok: false, error: t('pause.tooMany') };
   if (!res.ok) return { ok: false, error: pauseError(res.status) };
   const j = (await res.json().catch(() => null)) as { url?: unknown } | null;
   const url = typeof j?.url === 'string' && j.url.startsWith(`${WILDNETWORK_BASE}/`) ? j.url : null;

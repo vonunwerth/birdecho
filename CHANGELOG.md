@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-25
+
+### Added
+- German translation. Choose System, English or Deutsch under Settings.
+
+### Changed
+- The in-app updater now looks for releases in vonunwerth/birdecho.
+
+### Fixed
+- Play Recording can be tapped again after a recording has finished.
+
 ## [0.24.0] - 2026-12-24
 
 ### Added

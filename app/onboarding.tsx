@@ -2,6 +2,8 @@ import { View, Text, Pressable, ScrollView } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useStationStore } from '../src/stores/stationStore';
+import { t } from '../src/i18n';
+import { useLanguage } from '../src/stores/languageStore';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -13,47 +15,48 @@ interface Choice {
   action?: 'demo';
 }
 
-/** "What do you have?" Every path ends on the same home screen; Settings reuses this screen as "Add a device". */
+/** t('onboarding.title') Every path ends on the same home screen; Settings reuses this screen as "Add a device". */
 const CHOICES: Choice[] = [
   {
     icon: 'hardware-chip-outline',
-    title: 'Wildlife Network Base',
-    detail: 'Set up a Base: join its Wi-Fi, give it a name and a place, and it starts sharing.',
+    get title() { return t('common.wildNetworkBase'); },
+    get detail() { return t('onboarding.baseDetail'); },
     href: '/add-base',
   },
   {
     icon: 'cloud-outline',
-    title: 'BirdWeather station',
-    detail: 'A PUC, or a BirdNET-Pi or BirdNET-Go that uploads to BirdWeather.',
+    get title() { return t('onboarding.birdweather'); },
+    get detail() { return t('onboarding.birdweatherDetail'); },
     href: { pathname: '/connect', params: { type: 'birdweather' } },
   },
   {
     icon: 'radio-outline',
     title: 'BirdNET-Pi',
-    detail: 'A Raspberry Pi running BirdNET-Pi on your home network.',
+    get detail() { return t('onboarding.piDetail'); },
     href: { pathname: '/connect', params: { type: 'birdnetpi' } },
   },
   {
     icon: 'pulse-outline',
     title: 'BirdNET-Go',
-    detail: 'BirdNET-Go on a Pi, mini PC or NAS on your home network.',
+    get detail() { return t('onboarding.goDetail'); },
     href: { pathname: '/connect', params: { type: 'birdnetgo' } },
   },
   {
     icon: 'construct-outline',
-    title: 'My own (DIY) device',
-    detail: 'Something you built that identifies wildlife. Get a key to send its detections to Wildlife Network.',
+    get title() { return t('onboarding.diy'); },
+    get detail() { return t('onboarding.diyDetail'); },
     href: '/add-diy',
   },
   {
     icon: 'leaf-outline',
-    title: 'Nothing yet',
-    detail: 'Look around with sample data and see what is arriving near you.',
+    get title() { return t('onboarding.nothing'); },
+    get detail() { return t('onboarding.nothingDetail'); },
     action: 'demo',
   },
 ];
 
 export default function OnboardingScreen() {
+  useLanguage();
   const connectDemo = useStationStore((s) => s.connectDemo);
   const isFirst = useStationStore((s) => s.stations.length === 0);
 
@@ -68,11 +71,11 @@ export default function OnboardingScreen() {
 
   return (
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">What do you have?</Text>
+      <Text className="text-[28px] font-bold text-gray-900 dark:text-gray-50">{t('onboarding.title')}</Text>
       <Text className="mt-1 mb-5 text-sm text-gray-600 dark:text-gray-300">
         {isFirst
-          ? 'Pick what you want to connect. You can add more devices later in Settings.'
-          : 'Pick the device to add.'}
+          ? t('onboarding.pickFirst')
+          : t('onboarding.pickAdd')}
       </Text>
       {CHOICES.map((c) => (
         <Pressable

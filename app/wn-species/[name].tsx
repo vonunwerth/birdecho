@@ -6,12 +6,15 @@ import { remoteImage } from '../../src/lib/remoteImage';
 import { WILDNETWORK_BASE, fetchSpeciesSummary, speciesUrl } from '../../src/lib/wildnetwork';
 import SeasonLine from '../../src/components/SeasonLine';
 import ArrivalAlert from '../../src/components/ArrivalAlert';
+import { t } from '../../src/i18n';
+import { useLanguage } from '../../src/stores/languageStore';
 
 /**
  * A Wildlife Network species page inside the app, opened from "Near you" (most of those species are not heard
  * by the user's own station, so the station's species page does not apply). The website is one tap away.
  */
 export default function WildNetworkSpeciesScreen() {
+  useLanguage();
   const { name } = useLocalSearchParams<{ name: string }>();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['wildnetwork', 'species', name],
@@ -39,11 +42,11 @@ export default function WildNetworkSpeciesScreen() {
         <Text className="text-[28px] font-bold leading-tight text-gray-900 dark:text-gray-50">{data?.vernacularName ?? name}</Text>
         <Text className="mt-0.5 text-base italic text-gray-500 dark:text-gray-400">{name}</Text>
         {isError ? (
-          <Text className="mt-4 text-sm text-gray-600 dark:text-gray-300">Wildlife Network is not reachable right now.</Text>
+          <Text className="mt-4 text-sm text-gray-600 dark:text-gray-300">{t('wn.unreachable')}</Text>
         ) : null}
         {data?.story?.length ? (
           <View className="mt-4 rounded-2xl bg-white dark:bg-gray-900 px-4 py-3.5">
-            <Text className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">What is changing</Text>
+            <Text className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{t('wnSpecies.changing')}</Text>
             {data.story.map((line) => (
               <Text key={line} className="mt-1.5 text-sm text-gray-700 dark:text-gray-200">{line}</Text>
             ))}
@@ -54,11 +57,11 @@ export default function WildNetworkSpeciesScreen() {
         {data?.extract ? <Text className="mt-4 text-sm leading-5 text-gray-600 dark:text-gray-300">{data.extract}</Text> : null}
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel="Open this species on the Wildlife Network website"
+          accessibilityLabel={t('wnSpecies.openWebsite')}
           className="mt-5 flex-row items-center gap-1.5 self-start"
           onPress={() => void Linking.openURL(speciesUrl(name))}
         >
-          <Text className="text-sm font-semibold text-green-700 dark:text-green-300">Map and movement on {WILDNETWORK_BASE.replace('https://', '')}</Text>
+          <Text className="text-sm font-semibold text-green-700 dark:text-green-300">{t('wnSpecies.mapAndMovement', { site: WILDNETWORK_BASE.replace('https://', '') })}</Text>
           <Ionicons name="open-outline" size={14} color="#347F57" />
         </Pressable>
       </View>

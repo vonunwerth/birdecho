@@ -12,6 +12,8 @@
  * card it draws while scrolling.
  */
 
+import { formatLocale } from '../i18n';
+
 type Style = 'time' | 'dateTime';
 
 const STYLES: Record<Style, Intl.DateTimeFormatOptions> = {
@@ -23,14 +25,15 @@ const formatters = new Map<string, Intl.DateTimeFormat>();
 
 /** The formatter for a style in the station's timezone, or the device's when the station's is missing or unknown. */
 export function formatterFor(style: Style, timezone?: string): Intl.DateTimeFormat {
-  const key = `${style}|${timezone ?? ''}`;
+  const locale = formatLocale();
+  const key = `${style}|${timezone ?? ''}|${locale ?? ''}`;
   let f = formatters.get(key);
   if (!f) {
     try {
-      f = new Intl.DateTimeFormat(undefined, { ...STYLES[style], ...(timezone ? { timeZone: timezone } : {}) });
+      f = new Intl.DateTimeFormat(locale, { ...STYLES[style], ...(timezone ? { timeZone: timezone } : {}) });
     } catch {
       // Intl throws for an unrecognised timezone: fall back to the device's.
-      f = new Intl.DateTimeFormat(undefined, STYLES[style]);
+      f = new Intl.DateTimeFormat(locale, STYLES[style]);
     }
     formatters.set(key, f);
   }

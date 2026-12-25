@@ -9,18 +9,20 @@ import type { SavedStation } from '../../src/types/station';
 import { wildNetworkSource } from '../../src/lib/wildnetwork';
 import { getBases, type ManagedBase } from '../../src/lib/secureStorage';
 import { useCallback, useState } from 'react';
+import { LANGUAGES, LANGUAGE_NAMES, type LanguagePreference, t } from '../../src/i18n';
+import { useLanguageStore, useLanguage } from '../../src/stores/languageStore';
 import { TUTORIAL_VIDEO_URL } from '../../src/lib/links';
 import { isBaseStation, planRemoval } from '../../src/lib/baseStation';
 import { waitingCounts } from '../../src/lib/outbox';
 
 type Mode = 'light' | 'dark' | 'system';
 const MODES: Mode[] = ['light', 'dark', 'system'];
+const LANGUAGE_CHOICES: LanguagePreference[] = ['system', ...LANGUAGES];
 
 const CONNECTION_LABEL: Record<string, string> = {
   birdweather: 'BirdWeather',
   birdnetgo: 'BirdNET-Go',
   birdnetpi: 'BirdNET-Pi',
-  demo: 'Demo',
 };
 
 function StationRow({
@@ -37,17 +39,18 @@ function StationRow({
   /** The saved Base this station runs on: one row for both, with a link to its health page. */
   base?: { waiting: number; onOpen: () => void };
 }) {
-  const typeLabel = CONNECTION_LABEL[station.connectionType] ?? station.connectionType;
+  useLanguage();
+  const typeLabel = station.connectionType === 'demo' ? t('settings.demo') : (CONNECTION_LABEL[station.connectionType] ?? station.connectionType);
   const subLabel =
     station.connectionType === 'birdweather'
       ? `${typeLabel} · ID ${station.bwStationId ?? '?'}`
       : base && base.waiting > 0
-        ? `Wildlife Network Base · ${base.waiting} detections waiting to upload`
+        ? t('settings.baseWaiting', { count: base.waiting })
         : isBaseStation(station)
-        ? 'Wildlife Network Base'
+        ? t('common.wildNetworkBase')
         : station.hostUrl
           ? `${typeLabel} · ${station.hostUrl}`
-          : `${typeLabel} · sample data`;
+          : `${typeLabel} · ${t('settings.sampleData')}`;
 
   return (
     <Pressable
@@ -78,7 +81,7 @@ function StationRow({
 
       {base ? (
         <Pressable className="ml-3 px-2 py-1 active:opacity-60" hitSlop={8} onPress={base.onOpen} accessibilityRole="button">
-          <Text className="text-xs font-medium text-green-700 dark:text-green-400">Health ›</Text>
+          <Text className="text-xs font-medium text-green-700 dark:text-green-400">{t('settings.health')}</Text>
         </Pressable>
       ) : null}
 
@@ -88,13 +91,14 @@ function StationRow({
         hitSlop={8}
         onPress={onRemove}
       >
-        <Text className="text-xs font-medium text-red-500">Remove</Text>
+        <Text className="text-xs font-medium text-red-500">{t('common.remove')}</Text>
       </Pressable>
     </Pressable>
   );
 }
 
 export default function SettingsScreen() {
+  useLanguage();
   const stations = useStationStore((s) => s.stations);
   const activeStationId = useStationStore((s) => s.activeStationId);
   const switchStation = useStationStore((s) => s.switchStation);
@@ -123,6 +127,8 @@ export default function SettingsScreen() {
   }, []));
 
   const { mode, setMode } = useThemeStore();
+  const preference = useLanguageStore((s) => s.preference);
+  const setPreference = useLanguageStore((s) => s.setPreference);
   const rareAlertsEnabled = useSettingsStore((s) => s.rareAlertsEnabled);
   const setRareAlerts = useSettingsStore((s) => s.setRareAlerts);
 
@@ -130,7 +136,7 @@ export default function SettingsScreen() {
     if (value) {
       const granted = await requestPermission();
       if (!granted) {
-        Alert.alert('Permission required', 'Enable notifications in your device settings.');
+        Alert.alert(t('settings.permissionTitle'), t('settings.permissionBody'));
         return;
       }
       setRareAlerts(true);
@@ -144,7 +150,7 @@ export default function SettingsScreen() {
     const saved = await getBases();
     const plan = planRemoval(stations, station.id, saved.length);
     Alert.alert(plan.title, plan.message, [
-      { text: 'Cancel', style: 'cancel' },
+      { text: t('common.cancel'), style: 'cancel' },
       {
         text: plan.confirm,
         style: 'destructive',
@@ -161,14 +167,14 @@ export default function SettingsScreen() {
     const saved = await getBases();
     const keep = saved.length > 0;
     Alert.alert(
-      'Disconnect all stations',
+      t('settings.disconnectAllStations'),
       keep
-        ? 'This removes all saved stations. Your Bases stay saved under Bases, and BirdEcho stays open.'
-        : 'This removes all saved stations and returns to the welcome screen.',
+        ? t('settings.disconnectKeep')
+        : t('settings.disconnectReset'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Disconnect all',
+          text: t('settings.disconnectAll'),
           style: 'destructive',
           onPress: async () => {
             await disconnect();
@@ -185,7 +191,7 @@ export default function SettingsScreen() {
 
         {/* ── Appearance ──────────────────────────────────────────────────── */}
         <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          Appearance
+          {t('settings.appearance')}
         </Text>
         <View className="mb-6 flex-row rounded-2xl bg-gray-200 dark:bg-gray-800 p-1">
           {MODES.map((m) => (
@@ -201,7 +207,33 @@ export default function SettingsScreen() {
                   mode === m ? 'text-gray-900 dark:text-gray-50' : 'text-gray-600 dark:text-gray-300'
                 }`}
               >
-                {m}
+                {t(`settings.mode.${m}`)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {/* ── Language ────────────────────────────────────────────────────── */}
+        <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          {t('settings.language')}
+        </Text>
+        <View className="mb-6 flex-row rounded-2xl bg-gray-200 dark:bg-gray-800 p-1">
+          {LANGUAGE_CHOICES.map((choice) => (
+            <Pressable
+              key={choice}
+              accessibilityRole="button"
+              accessibilityState={{ selected: preference === choice }}
+              className={`flex-1 items-center rounded-xl py-2.5 active:opacity-75 ${
+                preference === choice ? 'bg-white dark:bg-gray-600' : ''
+              }`}
+              onPress={() => setPreference(choice)}
+            >
+              <Text
+                className={`text-sm font-medium ${
+                  preference === choice ? 'text-gray-900 dark:text-gray-50' : 'text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {choice === 'system' ? t('settings.mode.system') : LANGUAGE_NAMES[choice]}
               </Text>
             </Pressable>
           ))}
@@ -209,13 +241,13 @@ export default function SettingsScreen() {
 
         {/* ── Notifications ────────────────────────────────────────────────── */}
         <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          Notifications
+          {t('settings.notifications')}
         </Text>
         <View className="mb-1 flex-row items-center justify-between rounded-2xl bg-white dark:bg-gray-900 px-4 py-3">
           <View className="flex-1 mr-3">
-            <Text className="text-[15px] font-medium text-gray-900 dark:text-gray-50">Rare species alerts</Text>
+            <Text className="text-[15px] font-medium text-gray-900 dark:text-gray-50">{t('settings.rareAlerts')}</Text>
             <Text className="text-xs text-gray-400 mt-0.5">
-              Notify me when a species I marked as rare is detected
+              {t('settings.rareAlertsDetail')}
             </Text>
           </View>
           <Switch
@@ -225,22 +257,21 @@ export default function SettingsScreen() {
           />
         </View>
         <Text className="mb-6 px-1 text-xs text-gray-400">
-          Mark species as rare from their detail page (⚑). This fires a local notification the
-          first time each one is detected per day. No data leaves your device.
+          {t('settings.rareAlertsHint')}
         </Text>
 
         {/* ── Wildlife Network ──────────────────────────────────────────────────── */}
         {isConnected && wildNetworkSource(activeType) && activeIsBase && (
           <>
             <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Wildlife Network
+              {t('common.wildNetwork')}
             </Text>
             <View className="mb-6 rounded-2xl bg-white dark:bg-gray-900 px-4 py-3.5">
-              <Text className="text-[15px] font-medium text-gray-900 dark:text-gray-50">This Base already shares its detections</Text>
+              <Text className="text-[15px] font-medium text-gray-900 dark:text-gray-50">{t('settings.baseShares')}</Text>
               <Text className="text-xs text-gray-400 mt-0.5">
                 {bases.length > 0
-                  ? 'It sends them to Wildlife Network itself, so there is nothing to set up here. Tap Health next to it under Stations.'
-                  : 'It sends them to Wildlife Network itself, so there is nothing to set up here. To see its health, add the Base with Add a device.'}
+                  ? t('settings.baseSharesHealth')
+                  : t('settings.baseSharesAdd')}
               </Text>
             </View>
           </>
@@ -248,15 +279,15 @@ export default function SettingsScreen() {
         {isConnected && wildNetworkSource(activeType) && !activeIsBase && (
           <>
             <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Wildlife Network
+              {t('common.wildNetwork')}
             </Text>
             <Pressable
               className="mb-6 rounded-2xl bg-white dark:bg-gray-900 px-4 py-3.5 active:opacity-75"
               onPress={() => router.push('/wildnetwork')}
             >
-              <Text className="text-[15px] font-medium text-gray-900 dark:text-gray-50">Share this station with Wildlife Network</Text>
+              <Text className="text-[15px] font-medium text-gray-900 dark:text-gray-50">{t('settings.shareStation')}</Text>
               <Text className="text-xs text-gray-400 mt-0.5">
-                Add your detections to the open map of where birds are moving
+                {t('settings.shareStationDetail')}
               </Text>
             </Pressable>
           </>
@@ -266,7 +297,7 @@ export default function SettingsScreen() {
         {/* Only Bases with no station saved here: the others share one row with their station below. */}
         {lonelyBases.length > 0 && (
           <>
-            <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Bases</Text>
+            <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{t('settings.bases')}</Text>
             <View className="mb-6 rounded-2xl bg-white dark:bg-gray-900 overflow-hidden">
               {lonelyBases.map((b, i) => (
                 <Pressable
@@ -277,7 +308,7 @@ export default function SettingsScreen() {
                 >
                   <Text className="text-[15px] font-medium text-gray-900 dark:text-gray-50">{b.name}</Text>
                   <Text className="text-xs text-gray-400 mt-0.5">
-                    {waiting[b.hardwareId] ? `Wildlife Network Base · ${waiting[b.hardwareId]} detections waiting to upload` : 'Wildlife Network Base · health and status'}
+                    {waiting[b.hardwareId] ? t('settings.baseWaiting', { count: waiting[b.hardwareId] ?? 0 }) : t('settings.baseHealthStatus')}
                   </Text>
                 </Pressable>
               ))}
@@ -287,7 +318,7 @@ export default function SettingsScreen() {
 
         {/* ── Stations ─────────────────────────────────────────────────────── */}
         <Text className="mb-2 ml-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          Stations
+          {t('settings.stations')}
         </Text>
 
         {isConnected && stations.length > 0 ? (
@@ -311,7 +342,7 @@ export default function SettingsScreen() {
           </View>
         ) : (
           <View className="mb-3 rounded-2xl bg-white dark:bg-gray-900 p-4">
-            <Text className="text-sm text-gray-500 dark:text-gray-400">No stations connected.</Text>
+            <Text className="text-sm text-gray-500 dark:text-gray-400">{t('settings.noStations')}</Text>
           </View>
         )}
 
@@ -320,7 +351,7 @@ export default function SettingsScreen() {
           className="mb-3 flex-row items-center justify-center rounded-2xl bg-green-700 py-3.5 active:opacity-75"
           onPress={() => router.push('/onboarding')}
         >
-          <Text className="text-sm font-semibold text-white">+ Add a device</Text>
+          <Text className="text-sm font-semibold text-white">+ {t('common.addDevice')}</Text>
         </Pressable>
 
         {/* Disconnect all — only show when connected */}
@@ -329,7 +360,7 @@ export default function SettingsScreen() {
             className="items-center rounded-2xl bg-white dark:bg-gray-900 py-3.5 active:opacity-75"
             onPress={() => void confirmDisconnectAll()}
           >
-            <Text className="text-sm font-semibold text-red-600 dark:text-red-300">Disconnect all stations</Text>
+            <Text className="text-sm font-semibold text-red-600 dark:text-red-300">{t('settings.disconnectAllStations')}</Text>
           </Pressable>
         ) : null}
 
@@ -340,10 +371,10 @@ export default function SettingsScreen() {
           onPress={() => Linking.openURL(TUTORIAL_VIDEO_URL)}
         >
           <View className="flex-1">
-            <Text className="text-sm font-semibold text-gray-900 dark:text-gray-100">How to use BirdEcho</Text>
-            <Text className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Watch the 6 minute step by step video guide</Text>
+            <Text className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('settings.howTo')}</Text>
+            <Text className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t('settings.videoGuide')}</Text>
           </View>
-          <Text className="text-sm font-semibold text-green-700 dark:text-green-400">Watch ↗</Text>
+          <Text className="text-sm font-semibold text-green-700 dark:text-green-400">{t('settings.watch')}</Text>
         </Pressable>
 
         {/* Version footer */}

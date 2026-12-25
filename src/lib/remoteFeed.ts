@@ -11,6 +11,7 @@
  */
 import type { Detection } from '../types/birdweather';
 import { WILDNETWORK_BASE } from './wildnetwork';
+import { t } from '../i18n';
 
 /** How far back the Feed reaches when the station is out of reach and nothing newer was seen locally. */
 export const REMOTE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -120,7 +121,7 @@ export async function fetchStationFeed(
   const headers: Record<string, string> = { accept: 'application/json' };
   if (opts.apiKey) headers.authorization = `Bearer ${opts.apiKey}`;
   const res = await f(`${WILDNETWORK_BASE}/api/v1/events?${q}`, { headers });
-  if (!res.ok) throw new Error(`Wildlife Network said ${res.status}.`);
+  if (!res.ok) throw new Error(t('wn.status', { status: res.status }));
   const j = (await res.json()) as { features?: WnEventFeature[] };
   return (Array.isArray(j.features) ? j.features : []).map(remoteDetection).filter((d): d is Detection => !!d);
 }

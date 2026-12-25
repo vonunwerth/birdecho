@@ -6,8 +6,10 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useStationStore } from '../../src/stores/stationStore';
 import { useApiAdapter } from '../../src/hooks/useApiAdapter';
+import { formatLocale, t } from '../../src/i18n';
 import ErrorState from '../../src/components/ErrorState';
 import NearYouCard from '../../src/components/NearYouCard';
+import { useLanguage } from '../../src/stores/languageStore';
 
 function StatCard({ label, value }: { label: string; value: number | string }) {
   return (
@@ -44,6 +46,7 @@ function recordsToCsv(records: { id: string; commonName: string; scientificName:
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function StatsScreen() {
+  useLanguage();
   const isConnected = useStationStore((s) => s.isConnected);
   const stationName = useStationStore((s) => s.stationName);
   const adapter = useApiAdapter();
@@ -93,7 +96,7 @@ export default function StatsScreen() {
     try {
       const records = feedData?.pages.flatMap((p) => p.records) ?? [];
       if (!records.length) {
-        setExportError('No detections to export yet. Pull-to-refresh the feed first.');
+        setExportError(t('stats.nothingToExport'));
         return;
       }
 
@@ -111,13 +114,13 @@ export default function StatsScreen() {
       if (canShare) {
         await Sharing.shareAsync(fileUri, {
           mimeType: 'text/csv',
-          dialogTitle: `Export detections from ${stationName ?? 'station'}`,
+          dialogTitle: t('stats.exportTitle', { station: stationName ?? t('stats.station') }),
         });
       } else {
-        setExportError('Sharing is not available on this device.');
+        setExportError(t('stats.noSharing'));
       }
     } catch {
-      setExportError('Could not export detections. Please try again.');
+      setExportError(t('stats.exportFailed'));
     } finally {
       setExportLoading(false);
     }
@@ -138,7 +141,7 @@ export default function StatsScreen() {
       <ErrorState
         error={statsQueryError instanceof Error ? statsQueryError : null}
         onRetry={refetch}
-        subject="station stats"
+        subject={t('error.subject.stats')}
       />
     );
   }
@@ -153,24 +156,24 @@ export default function StatsScreen() {
 
         {stats.fromNetworkDays ? (
           <Text className="mb-3 text-sm text-gray-500 dark:text-gray-400">
-            Station out of reach: these are its last {stats.fromNetworkDays} days on Wildlife Network.
+            {t('stats.outOfReach', { days: stats.fromNetworkDays })}
           </Text>
         ) : null}
 
         {/* Headline numbers */}
         <View className="flex-row gap-3">
           <StatCard
-            label={stats.fromNetworkDays ? `Records (${stats.fromNetworkDays} days)` : 'Total records'}
-            value={stats.totalRecords.toLocaleString()}
+            label={stats.fromNetworkDays ? t('stats.recordsDays', { days: stats.fromNetworkDays }) : t('stats.total')}
+            value={stats.totalRecords.toLocaleString(formatLocale())}
           />
-          <StatCard label="Unique species" value={stats.uniqueSpecies} />
-          <StatCard label="Today" value={stats.recordsToday} />
+          <StatCard label={t('stats.unique')} value={stats.uniqueSpecies} />
+          <StatCard label={t('common.today')} value={stats.recordsToday} />
         </View>
 
         {/* 14-day bar chart */}
         {daily && daily.length > 0 ? (
           <View className="mt-3 rounded-2xl bg-white dark:bg-gray-900 p-4">
-            <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">Last 14 days</Text>
+            <Text className="text-base font-semibold text-gray-900 dark:text-gray-50">{t('stats.last14')}</Text>
             <VictoryChart height={200} padding={{ top: 10, bottom: 40, left: 50, right: 20 }}>
               <VictoryAxis
                 tickFormat={(t: string) => t.slice(5)}
@@ -192,13 +195,13 @@ export default function StatsScreen() {
         {/* Top species */}
         {topSpecies && topSpecies.length > 0 ? (
           <View className="mt-3 rounded-2xl bg-white dark:bg-gray-900 p-4">
-            <Text className="mb-1 text-base font-semibold text-gray-900 dark:text-gray-50">Top species</Text>
+            <Text className="mb-1 text-base font-semibold text-gray-900 dark:text-gray-50">{t('stats.top')}</Text>
             {topSpecies.map((sp, i) => (
               <View key={sp.id} className={`flex-row items-center py-2.5 ${i > 0 ? 'border-t border-gray-100 dark:border-gray-800' : ''}`}>
                 <Text className="w-7 text-sm text-gray-400 dark:text-gray-500">{i + 1}.</Text>
                 <Text className="flex-1 text-sm font-medium text-gray-900 dark:text-gray-100">{sp.commonName}</Text>
                 <Text className="text-sm text-gray-500 dark:text-gray-400">
-                  {sp.count > 0 ? sp.count.toLocaleString() : '—'}
+                  {sp.count > 0 ? sp.count.toLocaleString(formatLocale()) : '—'}
                 </Text>
               </View>
             ))}
@@ -209,11 +212,11 @@ export default function StatsScreen() {
 
         {/* CSV export */}
         <View className="mt-3 rounded-2xl bg-white dark:bg-gray-900 p-4">
-          <Text className="mb-1 text-base font-semibold text-gray-900 dark:text-gray-50">Export</Text>
+          <Text className="mb-1 text-base font-semibold text-gray-900 dark:text-gray-50">{t('stats.export')}</Text>
           <Text className="mb-3 text-sm text-gray-400 dark:text-gray-500">
             {recordCount > 0
-              ? `${recordCount.toLocaleString()} detection${recordCount === 1 ? '' : 's'} loaded. Exports the current feed page as CSV.`
-              : 'Visit the Feed tab to load detections, then export here.'}
+              ? t('stats.loaded', { count: recordCount, formatted: recordCount.toLocaleString(formatLocale()) })
+              : t('stats.visitFeed')}
           </Text>
           <Pressable
             className="flex-row items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-700 py-3.5 active:opacity-75 disabled:opacity-50"
@@ -224,7 +227,7 @@ export default function StatsScreen() {
               <ActivityIndicator color="#5B5A52" size="small" />
             ) : (
               <Text className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-                Export detections as CSV
+                {t('stats.exportCsv')}
               </Text>
             )}
           </Pressable>

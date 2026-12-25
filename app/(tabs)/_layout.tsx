@@ -7,6 +7,8 @@ import { useColorScheme } from 'nativewind';
 import { useStationStore } from '../../src/stores/stationStore';
 import { chrome } from '../../src/theme/colors';
 import { usePrefetchTabs } from '../../src/hooks/usePrefetchTabs';
+import { t } from '../../src/i18n';
+import { useLanguage } from '../../src/stores/languageStore';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -19,6 +21,7 @@ function tabIcon(active: IoniconName, inactive: IoniconName) {
 }
 
 export default function TabsLayout() {
+  useLanguage();
   const stationName = useStationStore((s) => s.stationName);
   const stationsCount = useStationStore((s) => s.stations.length);
   const stations = useStationStore((s) => s.stations);
@@ -66,7 +69,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: feedTitle,
-          tabBarLabel: 'Feed',
+          tabBarLabel: t('tabs.feed'),
           tabBarBadge: stationsCount > 1 ? stationsCount : undefined,
           tabBarIcon: tabIcon('home', 'home-outline'),
         }}
@@ -74,32 +77,32 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="species"
         options={{
-          title: 'Species',
-          tabBarLabel: 'Species',
+          title: t('tabs.species'),
+          tabBarLabel: t('tabs.species'),
           tabBarIcon: tabIcon('leaf', 'leaf-outline'),
         }}
       />
       <Tabs.Screen
         name="favorites"
         options={{
-          title: 'Favorites',
-          tabBarLabel: 'Favorites',
+          title: t('tabs.favorites'),
+          tabBarLabel: t('tabs.favorites'),
           tabBarIcon: tabIcon('heart', 'heart-outline'),
         }}
       />
       <Tabs.Screen
         name="stats"
         options={{
-          title: 'Stats',
-          tabBarLabel: 'Stats',
+          title: t('tabs.stats'),
+          tabBarLabel: t('tabs.stats'),
           tabBarIcon: tabIcon('bar-chart', 'bar-chart-outline'),
         }}
       />
       <Tabs.Screen
         name="map"
         options={{
-          title: 'Map',
-          tabBarLabel: 'Map',
+          title: t('tabs.map'),
+          tabBarLabel: t('tabs.map'),
           // No station that has or can have a location (only BirdNET-Go/Pi): no Map tab.
           href: mapTab ? undefined : null,
           tabBarIcon: tabIcon('map', 'map-outline'),
@@ -108,8 +111,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
-          tabBarLabel: 'Settings',
+          title: t('tabs.settings'),
+          tabBarLabel: t('tabs.settingsShort'),
           tabBarIcon: tabIcon('settings', 'settings-outline'),
         }}
       />

@@ -1,3 +1,5 @@
+import { getLanguage, getPreference } from '../i18n';
+
 /**
  * Device language as a two-letter code ("it", "de"), or null for English and
  * when it cannot be determined. BirdWeather returns localized common names
@@ -6,6 +8,8 @@
  * station itself is configured for, so nothing is sent to them.
  */
 export function deviceLanguage(): string | null {
+  // A language chosen in Settings wins over the phone's.
+  if (getPreference() !== 'system') return getLanguage() === 'en' ? null : getLanguage();
   try {
     const tag = Intl.DateTimeFormat().resolvedOptions().locale ?? '';
     const lang = tag.split(/[-_]/)[0]?.toLowerCase() ?? '';

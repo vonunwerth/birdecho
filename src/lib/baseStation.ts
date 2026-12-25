@@ -6,6 +6,7 @@
  */
 import type { SavedStation } from '../types/station';
 import type { BaseInfo } from './baseApi';
+import { t } from '../i18n';
 
 export const BASE_BIRDNET_GO_PORT = 8080;
 const HOTSPOT_HOST = '10.42.0.1';
@@ -100,28 +101,28 @@ export function planRemoval(
   baseCount: number,
 ): { outcome: RemovalOutcome; title: string; message: string; confirm: string } {
   const station = stations.find((s) => s.id === stationId);
-  const name = station?.stationName ?? 'this station';
+  const name = station?.stationName ?? t('removal.thisStation');
   const last = stations.filter((s) => s.id !== stationId).length === 0;
   const baseNote = isBaseStation(station)
-    ? ' The Base keeps recording and sharing with Wildlife Network; this phone only stops showing its detections.'
+    ? ` ${t('removal.baseNote')}`
     : '';
   if (!last) {
-    return { outcome: 'remove', title: 'Remove station', message: `Remove "${name}" from BirdEcho?${baseNote}`, confirm: 'Remove' };
+    return { outcome: 'remove', title: t('removal.title'), message: `${t('removal.message', { name })}${baseNote}`, confirm: t('common.remove') };
   }
   if (baseCount > 0) {
-    const bases = baseCount === 1 ? 'Your Base stays' : `Your ${baseCount} Bases stay`;
+    const kept = t('removal.kept', { count: baseCount });
     return {
       outcome: 'last-keep-bases',
-      title: 'Remove your last station?',
-      message: `"${name}" is your only station.${baseNote} ${bases} saved under Settings, Bases, and BirdEcho stays open, but the Feed is empty until you add a device.`,
-      confirm: 'Remove',
+      title: t('removal.lastTitle'),
+      message: `${t('removal.only', { name })}${baseNote} ${kept}`,
+      confirm: t('common.remove'),
     };
   }
   return {
     outcome: 'last-reset',
-    title: 'Remove your last station?',
-    message: `"${name}" is your only station.${baseNote} Removing it takes BirdEcho back to the welcome screen, where you can connect a device again.`,
-    confirm: 'Remove and start over',
+    title: t('removal.lastTitle'),
+    message: `${t('removal.only', { name })}${baseNote} ${t('removal.reset')}`,
+    confirm: t('removal.startOver'),
   };
 }
 

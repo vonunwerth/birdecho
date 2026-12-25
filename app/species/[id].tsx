@@ -7,11 +7,14 @@ import type { Species } from '../../src/types/birdweather';
 import { useApiAdapter } from '../../src/hooks/useApiAdapter';
 import { useFavoritesStore } from '../../src/stores/favoritesStore';
 import { useRareStore } from '../../src/stores/rareStore';
+import { formatLocale, t } from '../../src/i18n';
 import RecordCard from '../../src/components/RecordCard';
 import RareBadge from '../../src/components/RareBadge';
 import SeasonLine from '../../src/components/SeasonLine';
+import { useLanguage } from '../../src/stores/languageStore';
 
 export default function SpeciesDetailScreen() {
+  useLanguage();
   const { id } = useLocalSearchParams<{ id: string }>();
   const adapter = useApiAdapter();
   const { has, toggle } = useFavoritesStore();
@@ -56,7 +59,7 @@ export default function SpeciesDetailScreen() {
   if (!species) {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50 dark:bg-gray-950">
-        <Text className="text-gray-500 dark:text-gray-400">Species not found.</Text>
+        <Text className="text-gray-500 dark:text-gray-400">{t('species.notFound')}</Text>
       </View>
     );
   }
@@ -94,7 +97,7 @@ export default function SpeciesDetailScreen() {
         <View className="mt-4 flex-row items-center gap-2">
           <View className="rounded-full bg-green-100 dark:bg-green-900 px-3 py-1.5">
             <Text className="text-sm font-semibold text-green-800 dark:text-green-200">
-              {species.count.toLocaleString()} detections here
+              {t('species.detectionsHere', { count: species.count, formatted: species.count.toLocaleString(formatLocale()) })}
             </Text>
           </View>
           {/* User-defined rarity (issue #24). Marked species show the Rare badge and,
@@ -106,7 +109,7 @@ export default function SpeciesDetailScreen() {
             }`}
           >
             <Text className={`text-sm font-medium ${rare ? 'text-amber-800 dark:text-amber-300' : 'text-gray-600 dark:text-gray-300'}`}>
-              {rare ? '⚑  Marked as rare' : '⚑  Mark as rare'}
+              {rare ? t('species.markedRare') : t('species.markRare')}
             </Text>
           </Pressable>
         </View>
@@ -117,7 +120,7 @@ export default function SpeciesDetailScreen() {
       {recentRecords && recentRecords.length > 0 ? (
         <View className="mt-6">
           <Text className="mx-5 mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Recent sightings
+            {t('species.recent')}
           </Text>
           {recentRecords.map((r) => (
             <RecordCard key={r.id} record={r} />

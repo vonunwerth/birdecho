@@ -7,7 +7,7 @@
  * setup or with "Change location", kept on this phone). Other BirdNET-Go and
  * BirdNET-Pi stations have no location, so they are not shown.
  *
- * Tapping a marker opens a callout; tapping "Switch" in the callout makes
+ * Tapping a marker opens a callout; tapping t('map.switch') in the callout makes
  * that station the active one.  Tapping "Open in Maps" hands off to the
  * device's native maps app.
  *
@@ -31,6 +31,8 @@ import type { SavedStation } from '../../src/types/station';
 import type { MappableStation } from '../../src/components/StationMap';
 import { getBases } from '../../src/lib/secureStorage';
 import { locateStations, type BaseLocation } from '../../src/lib/stationMap';
+import { t } from '../../src/i18n';
+import { useLanguage } from '../../src/stores/languageStore';
 
 // Android needs a Google Maps API key to mount MapView safely; iOS (Apple Maps)
 // does not. `hasGoogleMapsKey` is set in app.config.ts at prebuild time.
@@ -65,11 +67,11 @@ function StationList({
   activeStationId: string | null;
   onSwitch: (id: string) => void;
 }) {
+  useLanguage();
   return (
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerClassName="p-4 gap-3">
       <Text className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-        The interactive map is not available in this build. Tap a station to open its location
-        in your maps app.
+        {t('map.unavailable')}
       </Text>
       {stations.map((station) => {
         const isActive = station.id === activeStationId;
@@ -85,14 +87,14 @@ function StationList({
               {station.stationName}
             </Text>
             <Text className="text-xs text-gray-500 dark:text-gray-400">
-              {station.baseId ? 'Wildlife Network Base' : (CONNECTION_BADGE[station.connectionType] ?? station.connectionType)} ·{' '}
+              {station.baseId ? t('common.wildNetworkBase') : (CONNECTION_BADGE[station.connectionType] ?? station.connectionType)} ·{' '}
               {station.latitude.toFixed(4)}, {station.longitude.toFixed(4)}
             </Text>
             <View className="flex-row gap-2 mt-3">
               {isActive ? (
                 <View className="flex-1 items-center rounded-md bg-green-100 dark:bg-green-900 py-2">
                   <Text className="text-xs font-semibold text-green-700 dark:text-green-200">
-                    Active
+                    {t('map.active')}
                   </Text>
                 </View>
               ) : (
@@ -100,7 +102,7 @@ function StationList({
                   onPress={() => onSwitch(station.id)}
                   className="flex-1 items-center rounded-md bg-green-700 py-2"
                 >
-                  <Text className="text-xs font-semibold text-white">Switch</Text>
+                  <Text className="text-xs font-semibold text-white">{t('map.switch')}</Text>
                 </Pressable>
               )}
               <Pressable
@@ -108,7 +110,7 @@ function StationList({
                 className="flex-1 items-center rounded-md border border-gray-300 dark:border-gray-700 py-2"
               >
                 <Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">
-                  Open in Maps ↗
+                  {t('map.openInMaps')}
                 </Text>
               </Pressable>
             </View>
@@ -122,6 +124,7 @@ function StationList({
 // ─── Map screen ───────────────────────────────────────────────────────────────
 
 export default function MapScreen() {
+  useLanguage();
   const stations = useStationStore((s) => s.stations);
   const activeStationId = useStationStore((s) => s.activeStationId);
   const switchStation = useStationStore((s) => s.switchStation);
@@ -156,17 +159,17 @@ export default function MapScreen() {
     const hasBase = stations.some((s: SavedStation) => !!s.baseId);
     const [title, body] =
       stations.length === 0
-        ? ['No station yet', 'Add a Wildlife Network Base or a BirdWeather station to see it here.']
+        ? [t('map.noStation'), t('map.noStationBody')]
         : hasBase
-          ? ['Your Base has no location yet', 'In Settings, tap Health next to your Base, then Change location.']
+          ? [t('map.baseNoLocation'), t('map.baseNoLocationBody')]
           : hasBirdWeather
             ? [
-                'Location not available',
-                'Your BirdWeather station has no public coordinates. This happens with private stations: check its settings on app.birdweather.com.',
+                t('map.noLocation'),
+                t('map.noLocationBody'),
               ]
             : [
-                'No location for this station',
-                'BirdNET-Go and BirdNET-Pi do not share where they are. Wildlife Network Bases and BirdWeather stations appear here.',
+                t('map.noLocationStation'),
+                t('map.noLocationStationBody'),
               ];
     return (
       <View className="flex-1 items-center justify-center bg-gray-50 dark:bg-gray-950 px-8">

@@ -4,6 +4,7 @@
  * (fetch passed in), so it runs under the Node test runner.
  */
 import { WILDNETWORK_BASE } from './wildnetwork';
+import { t } from '../i18n';
 
 /** One health report, as Wildlife Network's health endpoint returns it (`latest` and each `history` entry). */
 export interface HealthReport {
@@ -98,15 +99,15 @@ export function isTestBase(info: unknown): boolean {
 export function micWarning(h: Pick<BaseHealth, 'micActive' | 'micProblem'> | null): string | null {
   if (!h || h.micActive !== false) return null;
   const why = h.micProblem ? ` ${h.micProblem}` : '';
-  return `The microphone is not active, so the Base hears no birds.${why} Check that the USB microphone is plugged in, then restart the Base.`;
+  return `${t('health.micDead')}${why} ${t('health.micFix')}`;
 }
 
 export function formatUptime(seconds: number | null): string {
-  if (seconds == null || seconds < 0) return 'not reported';
+  if (seconds == null || seconds < 0) return t('common.notReported');
   const m = Math.floor(seconds / 60);
   const h = Math.floor(m / 60);
   const d = Math.floor(h / 24);
-  const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const unit = (count: number, w: 'day' | 'hour' | 'minute') => t(`uptime.${w}`, { count });
   if (d > 0) return h % 24 ? `${unit(d, 'day')} ${unit(h % 24, 'hour')}` : unit(d, 'day');
   if (h > 0) return m % 60 ? `${unit(h, 'hour')} ${unit(m % 60, 'minute')}` : unit(h, 'hour');
   return unit(Math.max(m, 0), 'minute');
@@ -120,24 +121,24 @@ export function formatSignal(type: string | null, signal: number | string | null
   let level: string | null = null;
   if (typeof signal === 'number') level = signal < 0 ? `${signal} dBm` : signal <= 100 ? `${Math.round(signal)}%` : String(signal);
   else if (signal) level = signal;
-  if (!name && !level) return 'not reported';
+  if (!name && !level) return t('common.notReported');
   return [name, level].filter(Boolean).join(', ');
 }
 
 /** "just now", "12 minutes ago", "3 hours ago", "2 days ago", or "never". */
 export function ago(iso: string | null | undefined, now = Date.now()): string {
-  if (!iso) return 'never';
-  const t = new Date(iso).getTime();
-  if (!Number.isFinite(t)) return 'never';
-  const m = Math.round((now - t) / 60000);
-  return m < 2 ? 'just now' : `${duration(m)} ago`;
+  if (!iso) return t('time.never');
+  const at = new Date(iso).getTime();
+  if (!Number.isFinite(at)) return t('time.never');
+  const m = Math.round((now - at) / 60000);
+  return m < 2 ? t('time.justNow') : t('time.ago', { duration: duration(m) });
 }
 
 /** Minutes as "45 minutes", "3 hours" or "2 days" (the units ago() uses). */
 function duration(m: number): string {
-  if (m < 120) return `${m} minutes`;
+  if (m < 120) return t('duration.minutes', { count: m });
   const h = Math.round(m / 60);
-  return h < 48 ? `${h} hours` : `${Math.round(h / 24)} days`;
+  return h < 48 ? t('duration.hours', { count: h }) : t('duration.days', { count: Math.round(h / 24) });
 }
 
 /** A Base that has not reported for longer than this gets a note on its page. */
@@ -149,9 +150,9 @@ export const STALE_REPORT_MS = 60 * 60_000;
  */
 export function staleReport(iso: string | null | undefined, now = Date.now()): string | null {
   if (!iso) return null;
-  const t = new Date(iso).getTime();
-  if (!Number.isFinite(t) || now - t <= STALE_REPORT_MS) return null;
-  return duration(Math.round((now - t) / 60000));
+  const at = new Date(iso).getTime();
+  if (!Number.isFinite(at) || now - at <= STALE_REPORT_MS) return null;
+  return duration(Math.round((now - at) / 60000));
 }
 
 /**

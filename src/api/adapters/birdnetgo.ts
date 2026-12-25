@@ -11,6 +11,7 @@ import { ApiError } from '../../lib/apiClient';
 import { fetchWithTimeout } from '../../lib/reachability';
 import type { StationAdapter } from '../adapter';
 import type { Detection, RecordsPage, Species, Stats } from '../../types/birdweather';
+import { t } from '../../i18n';
 
 // ── BirdNET-Go DTO types ────────────────────────────────────────────────────
 
@@ -58,14 +59,14 @@ async function bngFetch<T>(base: string, path: string): Promise<T> {
     // Short timeout: a station out of reach (for example a private address over mobile data) never answers.
     response = await fetchWithTimeout(url);
   } catch {
-    throw new Error('Could not reach BirdNET-Go station — check the host URL and your network.');
+    throw new Error(t('api.goUnreachable'));
   }
   if (!response.ok) {
     throw new ApiError(response.status, `BirdNET-Go error ${response.status}`);
   }
   const ct = response.headers.get('content-type') ?? '';
   if (!ct.includes('application/json')) {
-    throw new Error('Unexpected response from BirdNET-Go station — is the host URL correct?');
+    throw new Error(t('api.goUnexpected'));
   }
   return response.json() as Promise<T>;
 }
@@ -277,12 +278,12 @@ export async function pingBirdNetGo(hostUrl: string): Promise<string | undefined
     response = await fetchWithTimeout(`${base}/api/v2/ping`);
   } catch {
     throw new Error(
-      'Could not reach the BirdNET-Go station — check the host URL and that your phone is on the same network.',
+      t('api.goPing'),
     );
   }
   if (!response.ok) {
     throw new Error(
-      `BirdNET-Go station responded with HTTP ${response.status}. Check the URL and try again.`,
+      t('api.goStatus', { status: response.status }),
     );
   }
   // Best-effort: try to get an instance name from dashboard settings (public JSON endpoint)
