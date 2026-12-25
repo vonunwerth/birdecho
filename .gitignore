@@ -59,3 +59,4 @@ modules/wear-sync/android/build/
 
 # Native module build outputs
 modules/*/android/build/
+.gradle/
