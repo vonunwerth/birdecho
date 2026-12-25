@@ -19,6 +19,10 @@
     "none": "No species detected yet.",
     "rare": "Rare"
   },
+  "photo": {
+    "open": "Show the whole photo",
+    "close": "Close photo"
+  },
   "wnSpecies": {
     "mapAndMovement": "Map and movement on {site}",
     "openWebsite": "Open this species on the Wildlife Network website",

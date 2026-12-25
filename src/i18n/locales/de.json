@@ -19,6 +19,10 @@
     "none": "Noch keine Arten erkannt.",
     "rare": "Selten"
   },
+  "photo": {
+    "open": "Ganzes Foto anzeigen",
+    "close": "Foto schließen"
+  },
   "wnSpecies": {
     "mapAndMovement": "Karte und Bewegung auf {site}",
     "openWebsite": "Diese Art auf der Wildlife-Network-Website öffnen",

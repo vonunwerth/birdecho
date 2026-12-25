@@ -11,6 +11,7 @@ import { formatLocale, t } from '../../src/i18n';
 import RecordCard from '../../src/components/RecordCard';
 import RareBadge from '../../src/components/RareBadge';
 import SeasonLine from '../../src/components/SeasonLine';
+import ZoomablePhoto from '../../src/components/ZoomablePhoto';
 import { useLanguage } from '../../src/stores/languageStore';
 
 export default function SpeciesDetailScreen() {
@@ -68,12 +69,14 @@ export default function SpeciesDetailScreen() {
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ paddingBottom: 24 }}>
       {species.imageUrl && !imgFailed ? (
         <View className="px-4 pt-2">
-          <Image
-            source={remoteImage(species.imageUrl)}
-            onError={() => setImgFailed(true)}
-            className="h-60 w-full rounded-3xl bg-gray-200 dark:bg-gray-800"
-            resizeMode="cover"
-          />
+          <ZoomablePhoto uri={species.imageUrl} largeUri={species.largeImageUrl}>
+            <Image
+              source={remoteImage(species.imageUrl)}
+              onError={() => setImgFailed(true)}
+              className="h-60 w-full rounded-3xl bg-gray-200 dark:bg-gray-800"
+              resizeMode="cover"
+            />
+          </ZoomablePhoto>
         </View>
       ) : null}
 

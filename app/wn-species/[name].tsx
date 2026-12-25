@@ -7,6 +7,7 @@ import { WILDNETWORK_BASE, fetchSpeciesSummary, speciesUrl } from '../../src/lib
 import SeasonLine from '../../src/components/SeasonLine';
 import ArrivalAlert from '../../src/components/ArrivalAlert';
 import { t } from '../../src/i18n';
+import ZoomablePhoto from '../../src/components/ZoomablePhoto';
 import { useLanguage } from '../../src/stores/languageStore';
 
 /**
@@ -35,7 +36,9 @@ export default function WildNetworkSpeciesScreen() {
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950" contentContainerStyle={{ paddingBottom: 32 }}>
       {data?.imageUrl ? (
         <View className="px-4 pt-2">
-          <Image source={remoteImage(data.imageUrl)} className="h-60 w-full rounded-3xl bg-gray-200 dark:bg-gray-800" resizeMode="cover" accessibilityIgnoresInvertColors />
+          <ZoomablePhoto uri={data.imageUrl}>
+            <Image source={remoteImage(data.imageUrl)} className="h-60 w-full rounded-3xl bg-gray-200 dark:bg-gray-800" resizeMode="cover" accessibilityIgnoresInvertColors />
+          </ZoomablePhoto>
         </View>
       ) : null}
       <View className="px-4 pt-4">

@@ -23,6 +23,7 @@ function mapBwSpecies(s: BwSpecies): Species {
     commonName: s.commonName,
     scientificName: s.scientificName,
     imageUrl: s.thumbnailUrl ?? s.imageUrl,
+    largeImageUrl: s.imageUrl,
     count: s.detections?.total ?? 0,
   };
 }

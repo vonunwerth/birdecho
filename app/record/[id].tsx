@@ -19,6 +19,7 @@ import { useStationStore } from '../../src/stores/stationStore';
 import { formatDateTime } from '../../src/lib/formatDate';
 import { onPlaybackStatus } from '../../src/lib/playback';
 import { t } from '../../src/i18n';
+import ZoomablePhoto from '../../src/components/ZoomablePhoto';
 import { useLanguage } from '../../src/stores/languageStore';
 
 const { width } = Dimensions.get('window');
@@ -122,11 +123,13 @@ export default function RecordDetailScreen() {
   return (
     <ScrollView className="flex-1 bg-gray-50 dark:bg-gray-950">
       <ViewShot ref={cardRef} options={{ format: 'png', quality: 1 }}>
-        <Image
-          source={record.imageUrl ? remoteImage(record.imageUrl) : require('../../assets/icon.png')}
-          style={{ width, height: 240 }}
-          resizeMode="cover"
-        />
+        {record.imageUrl ? (
+          <ZoomablePhoto uri={record.imageUrl} largeUri={record.largeImageUrl}>
+            <Image source={remoteImage(record.imageUrl)} style={{ width, height: 240 }} resizeMode="cover" />
+          </ZoomablePhoto>
+        ) : (
+          <Image source={require('../../assets/icon.png')} style={{ width, height: 240 }} resizeMode="cover" />
+        )}
         <View className="px-5 py-4 gap-1 bg-white dark:bg-gray-900">
           <Text className="text-[28px] font-bold leading-tight text-gray-900 dark:text-gray-50">{record.commonName}</Text>
           <Text className="text-base italic text-gray-500 dark:text-gray-400">{record.scientificName}</Text>

@@ -15,6 +15,8 @@ export interface Detection {
   confidence: number;
   soundscapeUrl?: string;
   imageUrl?: string;
+  /** A larger version of imageUrl for the full-screen view, when the source has one. */
+  largeImageUrl?: string;
   /** Read from Wildlife Network because the station was out of reach: no recording or detail page. */
   remote?: boolean;
 }
@@ -37,5 +39,7 @@ export interface Species {
   commonName: string;
   scientificName: string;
   imageUrl?: string;
+  /** A larger version of imageUrl for the full-screen view, when the source has one. */
+  largeImageUrl?: string;
   count: number;
 }

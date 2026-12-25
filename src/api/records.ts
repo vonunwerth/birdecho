@@ -41,6 +41,7 @@ export function mapBwDetection(d: BwDetection): Detection {
     confidence: typeof d.confidence === 'number' ? d.confidence : 0,
     soundscapeUrl: d.soundscape?.url ?? undefined,
     imageUrl: sp.thumbnailUrl ?? sp.imageUrl,
+    largeImageUrl: sp.imageUrl,
   };
 }
 
