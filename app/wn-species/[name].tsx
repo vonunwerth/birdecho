@@ -7,6 +7,7 @@ import { WILDNETWORK_BASE, fetchSpeciesSummary, speciesUrl } from '../../src/lib
 import SeasonLine from '../../src/components/SeasonLine';
 import ArrivalAlert from '../../src/components/ArrivalAlert';
 import { t } from '../../src/i18n';
+import SpeciesLinks from '../../src/components/SpeciesLinks';
 import ZoomablePhoto from '../../src/components/ZoomablePhoto';
 import { useLanguage } from '../../src/stores/languageStore';
 
@@ -58,6 +59,7 @@ export default function WildNetworkSpeciesScreen() {
         <SeasonLine scientificName={name} hideLink />
         {name ? <ArrivalAlert species={name} name={data?.vernacularName ?? name} /> : null}
         {data?.extract ? <Text className="mt-4 text-sm leading-5 text-gray-600 dark:text-gray-300">{data.extract}</Text> : null}
+        {name ? <SpeciesLinks scientificName={name} /> : null}
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={t('wnSpecies.openWebsite')}

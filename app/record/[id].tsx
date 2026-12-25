@@ -19,6 +19,7 @@ import { useStationStore } from '../../src/stores/stationStore';
 import { formatDateTime } from '../../src/lib/formatDate';
 import { onPlaybackStatus } from '../../src/lib/playback';
 import { t } from '../../src/i18n';
+import SpeciesLinks from '../../src/components/SpeciesLinks';
 import ZoomablePhoto from '../../src/components/ZoomablePhoto';
 import { useLanguage } from '../../src/stores/languageStore';
 
@@ -177,6 +178,7 @@ export default function RecordDetailScreen() {
         {shareError ? (
           <Text className="text-center text-sm text-red-600">{shareError}</Text>
         ) : null}
+        <SpeciesLinks scientificName={record.scientificName} />
       </View>
     </ScrollView>
   );

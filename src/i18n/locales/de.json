@@ -19,6 +19,11 @@
     "none": "Noch keine Arten erkannt.",
     "rare": "Selten"
   },
+  "speciesLinks": {
+    "title": "Mehr erfahren",
+    "nabu": "NABU-Vogelporträt",
+    "wikipedia": "Wikipedia"
+  },
   "photo": {
     "open": "Ganzes Foto anzeigen",
     "close": "Foto schließen"

@@ -11,6 +11,7 @@ import { formatLocale, t } from '../../src/i18n';
 import RecordCard from '../../src/components/RecordCard';
 import RareBadge from '../../src/components/RareBadge';
 import SeasonLine from '../../src/components/SeasonLine';
+import SpeciesLinks from '../../src/components/SpeciesLinks';
 import ZoomablePhoto from '../../src/components/ZoomablePhoto';
 import { useLanguage } from '../../src/stores/languageStore';
 
@@ -118,6 +119,7 @@ export default function SpeciesDetailScreen() {
         </View>
 
         <SeasonLine scientificName={species.scientificName} />
+        <SpeciesLinks scientificName={species.scientificName} />
       </View>
 
       {recentRecords && recentRecords.length > 0 ? (

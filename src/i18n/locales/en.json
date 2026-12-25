@@ -19,6 +19,11 @@
     "none": "No species detected yet.",
     "rare": "Rare"
   },
+  "speciesLinks": {
+    "title": "Read more",
+    "nabu": "NABU bird portrait (in German)",
+    "wikipedia": "Wikipedia"
+  },
   "photo": {
     "open": "Show the whole photo",
     "close": "Close photo"

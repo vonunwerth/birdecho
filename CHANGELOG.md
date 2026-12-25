@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-25
+
+### Added
+- Sighting and species pages: links to the species' NABU bird portrait (in German) and Wikipedia article, when they exist.
+
 ## [0.26.0] - 2026-12-25
 
 ### Added

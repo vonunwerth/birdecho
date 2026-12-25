@@ -16,13 +16,14 @@ Predictable, low-drama releases. Ship when things are ready, not on a fixed cloc
 
 1. Update `CHANGELOG.md` — add a `[version] — YYYY-MM-DD` section with everything since the last tag.
 2. Bump the version in `app.json` (`expo.version`) and `package.json` (`version`).
-3. Commit: `chore: bump version to X.Y.Z`
-4. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
-5. The GitHub Actions `release.yml` workflow fires automatically:
+3. Run `pnpm nabu` to rebuild the list of NABU bird portraits (`src/lib/nabuPortraits.ts`) for the new version. It takes a few minutes and needs internet; `pnpm test` fails if this step was skipped.
+4. Commit: `chore: bump version to X.Y.Z`
+5. Tag: `git tag vX.Y.Z && git push origin vX.Y.Z`
+6. The GitHub Actions `release.yml` workflow fires automatically:
    - Builds a signed Android APK via EAS (`preview` profile)
    - Creates a GitHub Release with the CHANGELOG excerpt and the APK attached
-6. Verify the release page looks correct.
-7. Post in community threads if the release includes user-facing changes.
+7. Verify the release page looks correct.
+8. Post in community threads if the release includes user-facing changes.
 
 ## Hotfix process
 
@@ -32,7 +33,7 @@ For a critical bug on a live release:
 2. Fix and test.
 3. PR into `main`, merge.
 4. Tag from `main` as `vX.Y.Z+1`.
-5. Normal release process from step 5 above.
+5. Normal release process from step 6 above.
 
 ## Pre-release tags
 
