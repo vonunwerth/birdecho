@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "BirdEcho",
-    "slug": "birdecho",
+    "name": "BirdEcho NG",
+    "slug": "birdecho-ng",
     "version": "0.26.1",
     "scheme": "birdecho",
     "orientation": "portrait",
@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "android": {
-      "package": "dev.arunrajiah.birdecho",
+      "package": "dev.vonunwerth.birdecho-ng",
       "versionCode": 70,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -20,14 +20,14 @@
       "predictiveBackGestureEnabled": false
     },
     "ios": {
-      "bundleIdentifier": "com.arunrajiah.birdecho",
+      "bundleIdentifier": "com.vonunwerth.birdecho-ng",
       "supportsTablet": false,
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
           "NSAllowsLocalNetworking": true
         },
-        "NSLocalNetworkUsageDescription": "BirdEcho connects to your bird station and finds your Wildlife Network Base on your home network to show their detections and health.",
+        "NSLocalNetworkUsageDescription": "BirdEcho NG connects to your bird station and finds your Wildlife Network Base on your home network to show their detections and health.",
         "NSBonjourServices": [
           "_wlnw-base._tcp"
         ]
@@ -68,7 +68,7 @@
           "isBackgroundEnabled": false,
           "modes": [],
           "neverForLocation": true,
-          "bluetoothAlwaysPermission": "BirdEcho uses Bluetooth only to talk to your own Wildlife Network Base when you choose Collect over Bluetooth: it reads the Base's status and its bird detections, never audio."
+          "bluetoothAlwaysPermission": "BirdEcho NG uses Bluetooth only to talk to your own Wildlife Network Base when you choose Collect over Bluetooth: it reads the Base's status and its bird detections, never audio."
         }
       ]
     ],
@@ -78,6 +78,6 @@
         "projectId": "ed4198ed-7829-4ffd-983a-5ff038e9aee4"
       }
     },
-    "owner": "arunrajiah"
+    "owner": "vonunwerth"
   }
 }
