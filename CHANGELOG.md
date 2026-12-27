@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-12-27
+
 ### Added
 - Feed: arrows in the header card show earlier days, with that day's detections, species and latest bird. BirdNET-Pi keeps earlier days only as recordings, so days whose recordings were deleted are empty there.
 

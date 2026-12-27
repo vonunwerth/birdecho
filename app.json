@@ -2,7 +2,7 @@
   "expo": {
     "name": "BirdEcho NG",
     "slug": "birdecho-ng",
-    "version": "0.26.1",
+    "version": "0.26.2",
     "scheme": "birdecho",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "android": {
       "package": "dev.vonunwerth.birdecho_ng",
-      "versionCode": 70,
+      "versionCode": 71,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/adaptive-icon-bg.png",
