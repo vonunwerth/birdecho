@@ -7,13 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- Android: the APK is much smaller. It no longer contains code for x86 devices (mostly emulators), and native code is stored compressed.
-
 ## [0.26.3] - 2026-12-27
 
 ### Added
 - Feed: below the day's detections, a chart shows each species' detections in total and by hour, like BirdNET-Pi's daily chart.
+
+### Changed
+- Android: the APK is much smaller. It no longer contains code for x86 devices (mostly emulators), and native code is stored compressed.
 
 ### Fixed
 - Feed: new detections no longer push the header card out of view while you are at the top of the list.
