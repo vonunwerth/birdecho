@@ -1,10 +1,12 @@
 // Builds a debug-signed test APK for the phone: pnpm apk:test
 //
 // The test app is called "BirdEcho Test" and has its own id, so it installs next to the real app. It is not for
-// releases: those need the release key. Only arm64 phones are supported, which keeps the build short.
+// releases: those need the release key. Only arm64 phones are supported, which keeps the build short; with
+// --emulator (pnpm apk:test --emulator) the APK is for the x86_64 Android emulator instead.
 //
 // Building happens in a copy that is kept between runs, so Gradle only redoes what changed. The copy has a short path
 // because the C++ build breaks on long ones on Windows. Set BIRDECHO_TEST_DIR to put it elsewhere; delete it to start over.
+import { Buffer } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,6 +17,7 @@ const repo = resolve(import.meta.dirname, '..');
 const dir = resolve(process.env.BIRDECHO_TEST_DIR ?? (windows ? 'C:/dev/be-test' : join(repo, '../birdecho-test')));
 const stateFile = join(dir, '.apk-test.json');
 const started = Date.now();
+const emulator = process.argv.includes('--emulator');
 
 const env = { ...process.env, CI: '1', NODE_ENV: 'production' };
 env.ANDROID_HOME ||= windows ? join(process.env.LOCALAPPDATA, 'Android/Sdk') : '';
@@ -68,7 +71,7 @@ if (state.packages !== packages || !existsSync(join(dir, 'node_modules'))) {
 }
 
 // 3. The native project: from scratch when packages or its configuration changed, otherwise only refreshed (version).
-const native = `${packages}-${hash(['app.config.ts'])}`;
+const native = `${packages}-${hash(['app.config.ts'])}-${app.expo.android.package}`;
 const clean = state.native !== native || !existsSync(join(dir, 'android'));
 run(`npx expo prebuild --platform android --no-install${clean ? ' --clean' : ''}`);
 saveState({ native });
@@ -80,13 +83,13 @@ run(
     'assembleRelease',
     '--build-cache',
     '--console=plain',
-    '-PreactNativeArchitectures=arm64-v8a',
+    `-PreactNativeArchitectures=${emulator ? 'x86_64' : 'arm64-v8a'}`,
     '"-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"',
     '-Dorg.gradle.daemon.idletimeout=1800000',
   ].join(' '),
   join(dir, 'android'),
 );
 
-const apk = join(dir, `birdecho-test-${app.expo.version}.apk`);
+const apk = join(dir, `birdecho-test-${app.expo.version}${emulator ? '-emulator' : ''}.apk`);
 copyFileSync(join(dir, 'android/app/build/outputs/apk/release/app-release.apk'), apk);
 console.log(`\nTest APK (${Math.round((Date.now() - started) / 1000)} s): ${apk}`);

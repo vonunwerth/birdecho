@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { freshnessNote } from '../../src/lib/feedFreshness';
 import { Platform, View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { router } from 'expo-router';
@@ -17,6 +17,7 @@ import { useApiAdapter } from '../../src/hooks/useApiAdapter';
 import { useRemoteFeed } from '../../src/hooks/useRemoteFeed';
 import { usePhoneNetwork } from '../../src/hooks/usePhoneNetwork';
 import { feedSources, stationReach } from '../../src/lib/reachability';
+import { addDays, todayIn, totalsOf } from '../../src/lib/day';
 import { mergeFeed } from '../../src/lib/remoteFeed';
 import { scheduleLocalNotification } from '../../src/lib/notifications';
 import { saveWidgetData, WIDGET_NAME } from '../../src/widgetTaskHandler';
@@ -114,6 +115,31 @@ export default function FeedScreen() {
     [localRecords, remote.records, unreachable, hasNextPage],
   );
 
+  // ─── A past day, chosen with the arrows in the header ────────────────────
+  // The live feed above keeps polling meanwhile: alerts and the widget depend on it.
+  const [chosenDay, setChosenDay] = useState<string | null>(null);
+  useEffect(() => setChosenDay(null), [adapter?.cacheKey]);
+  const today = todayIn(stationTimezone);
+  const day = chosenDay && chosenDay < today ? chosenDay : null;
+  const dayQuery = useInfiniteQuery({
+    // 'offline-skip': past days are not written to the persisted cache, they can hold thousands of detections.
+    queryKey: ['offline-skip-day', adapter?.cacheKey, day],
+    queryFn: ({ pageParam }) => adapter!.fetchDay(day!, pageParam),
+    getNextPageParam: (lastPage) => lastPage.cursor,
+    initialPageParam: undefined as string | undefined,
+    enabled: !!adapter && isConnected && !!day,
+    gcTime: 30 * 60_000,
+    retry: baseId ? false : 1,
+  });
+  const dayRecords = useMemo<Detection[]>(
+    () => dayQuery.data?.pages.flatMap((p) => p.records) ?? [],
+    [dayQuery.data],
+  );
+  const dayTotals =
+    dayQuery.data?.pages[0]?.totals ??
+    (dayQuery.data && !dayQuery.hasNextPage && dayQuery.data.pages[0]?.records.length === 0 ? totalsOf([]) : undefined);
+  const shown = day ? dayRecords : records;
+
   // ─── Favourites local notifications ─────────────────────────────────────
   useEffect(() => {
     if (!records.length) return;
@@ -193,9 +219,14 @@ export default function FeedScreen() {
   // would silence a legit ESLint warning, so include it explicitly.
   }, [records, stationName]);
 
+  const refetchDay = dayQuery.refetch;
   const onRefresh = useCallback(() => {
+    if (day) {
+      void refetchDay();
+      return;
+    }
     queryClient.invalidateQueries({ queryKey: ['records', adapter?.cacheKey] });
-  }, [queryClient, adapter?.cacheKey]);
+  }, [queryClient, adapter?.cacheKey, day, refetchDay]);
 
   if (!isConnected) {
     // No station saved (for example only a Base is left): nothing to show, offer to add a device.
@@ -215,7 +246,7 @@ export default function FeedScreen() {
     );
   }
 
-  if (isLoading && !remoteShown) {
+  if (!day && isLoading && !remoteShown) {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50 dark:bg-gray-950">
         <ActivityIndicator size="large" color="#1D5339" />
@@ -223,7 +254,7 @@ export default function FeedScreen() {
     );
   }
 
-  if (isError && !(unreachable && (records.length > 0 || remote.state !== 'unknown'))) {
+  if (!day && isError && !(unreachable && (records.length > 0 || remote.state !== 'unknown'))) {
     return (
       <ErrorState
         error={error instanceof Error ? error : null}
@@ -236,7 +267,7 @@ export default function FeedScreen() {
   return (
     <View className="flex-1 bg-gray-50 dark:bg-gray-950">
       <UpdateBanner />
-      {unreachable ? (
+      {day ? null : unreachable ? (
         <View className="mx-4 mt-3 rounded-2xl bg-white dark:bg-gray-900 p-3">
           <Text className="text-sm font-semibold text-gray-900 dark:text-gray-50">
             {remote.state === 'ready'
@@ -263,20 +294,47 @@ export default function FeedScreen() {
         </View>
       ) : null}
       <FlashList
-        data={records}
+        // A new list per day: otherwise it keeps an old item in place and scrolls the header out of view.
+        key={day ?? 'today'}
+        data={shown}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <RecordCard record={item} timezone={stationTimezone} />}
         overrideItemLayout={(_layout, _item, _index) => ({ size: RECORD_CARD_HEIGHT })}
-        ListHeaderComponent={<TodayCard latest={records[0]} timezone={stationTimezone} />}
+        ListHeaderComponent={
+          <TodayCard
+            latest={shown[0]}
+            timezone={stationTimezone}
+            day={day}
+            dayTotals={dayTotals}
+            onPrevious={() => setChosenDay(addDays(day ?? today, -1))}
+            onNext={() => setChosenDay(day && addDays(day, 1))}
+          />
+        }
         contentContainerStyle={{ paddingBottom: 16 }}
         onRefresh={onRefresh}
-        refreshing={isRefetching}
-        onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
+        refreshing={day ? dayQuery.isRefetching && !dayQuery.isFetchingNextPage : isRefetching}
+        onEndReached={() => {
+          if (day) {
+            if (dayQuery.hasNextPage && !dayQuery.isFetchingNextPage) void dayQuery.fetchNextPage();
+          } else if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+        }}
         onEndReachedThreshold={0.3}
-        ListEmptyComponent={() => (
+        ListEmptyComponent={() => day && dayQuery.isLoading ? (
+          <View className="py-24">
+            <ActivityIndicator size="large" color="#1D5339" />
+          </View>
+        ) : day && dayQuery.isError ? (
+          <View className="mx-4 overflow-hidden rounded-2xl bg-white py-10">
+            <ErrorState
+              error={dayQuery.error instanceof Error ? dayQuery.error : null}
+              onRetry={refetchDay}
+              subject={t('error.subject.sightings')}
+            />
+          </View>
+        ) : (
           <View className="flex-1 items-center justify-center py-24">
             <Text className="text-center text-base text-gray-400 dark:text-gray-500">
-              {unreachable && remote.state === 'ready'
+              {day ? t('feed.emptyDay') : unreachable && remote.state === 'ready'
                 ? remote.hasKey
                   ? t('feed.noneRemoteKey')
                   : t('feed.noneRemoteNoKey')
@@ -285,7 +343,7 @@ export default function FeedScreen() {
           </View>
         )}
         ListFooterComponent={
-          isFetchingNextPage ? (
+          (day ? dayQuery.isFetchingNextPage : isFetchingNextPage) ? (
             <View className="py-4">
               <ActivityIndicator color="#1D5339" />
             </View>

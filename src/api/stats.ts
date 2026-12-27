@@ -1,6 +1,6 @@
 import { apiFetch } from '../lib/apiClient';
 import { getToken } from '../lib/secureStorage';
-import type { Stats } from '../types/birdweather';
+import type { DayTotals, Stats } from '../types/birdweather';
 
 const GRAPHQL_URL = 'https://app.birdweather.com/graphql';
 
@@ -55,6 +55,19 @@ async function fetchDailyTotals(
   stationId: string,
   days: number,
 ): Promise<{ date: string; total: number }[]> {
+  return dailyDetectionCounts(stationId, { count: days, unit: 'day' });
+}
+
+/** One day's totals, or undefined when BirdWeather has no entry for that day. */
+export async function fetchDayTotals(stationId: string, day: string): Promise<DayTotals | undefined> {
+  const row = (await dailyDetectionCounts(stationId, { from: day, to: day })).find((r) => r.date === day);
+  return row && { records: row.total, species: row.counts?.length ?? 0 };
+}
+
+async function dailyDetectionCounts(
+  stationId: string,
+  period: { count: number; unit: 'day' } | { from: string; to: string },
+): Promise<{ date: string; total: number; counts?: { count: number }[] }[]> {
   const token = await getToken();
   const response = await fetch(GRAPHQL_URL, {
     method: 'POST',
@@ -64,13 +77,13 @@ async function fetchDailyTotals(
     },
     body: JSON.stringify({
       query:
-        'query($ids:[ID!],$p:InputDuration){dailyDetectionCounts(stationIds:$ids,period:$p){date total}}',
-      variables: { ids: [stationId], p: { count: days, unit: 'day' } },
+        'query($ids:[ID!],$p:InputDuration){dailyDetectionCounts(stationIds:$ids,period:$p){date total counts{count}}}',
+      variables: { ids: [stationId], p: period },
     }),
   });
   if (!response.ok) throw new Error(`BirdWeather GraphQL error ${response.status}`);
   const json = (await response.json()) as {
-    data?: { dailyDetectionCounts?: { date: string; total: number }[] };
+    data?: { dailyDetectionCounts?: { date: string; total: number; counts?: { count: number }[] }[] };
   };
   const rows = json.data?.dailyDetectionCounts;
   if (!Array.isArray(rows)) throw new Error('BirdWeather GraphQL returned no daily counts');

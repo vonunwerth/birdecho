@@ -93,6 +93,7 @@
     "base": "Base"
   },
   "feed": {
+    "emptyDay": "Keine Erkennungen an diesem Tag.",
     "rareTitle": "Selten: {name}",
     "notReachable": "{station} ist in diesem Netzwerk nicht erreichbar",
     "yourStationCap": "Deine Station",
@@ -607,6 +608,9 @@
     "checking": "Station wird geprüft …"
   },
   "today": {
+    "previousDay": "Vorheriger Tag",
+    "nextDay": "Nächster Tag",
+    "speciesDay": "Arten an diesem Tag",
     "detections": "Erkennungen",
     "speciesDays": "Arten in {days} Tagen",
     "speciesAll": "Arten insgesamt",

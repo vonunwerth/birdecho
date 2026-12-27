@@ -45,7 +45,7 @@ describe('remote fallback aggregation', () => {
 describe('withRemoteFallback', () => {
   const failing = (): StationAdapter => {
     const no = async () => { throw new Error('No answer within 4 seconds.'); };
-    return { cacheKey: 'bng:x', fetchRecentRecords: no, fetchRecord: no, fetchRecordsForSpecies: no, fetchTopSpecies: no, fetchSpecies: no, fetchStats: no, fetchDailyCounts: no };
+    return { cacheKey: 'bng:x', fetchRecentRecords: no, fetchDay: no, fetchRecord: no, fetchRecordsForSpecies: no, fetchTopSpecies: no, fetchSpecies: no, fetchStats: no, fetchDailyCounts: no };
   };
   const feed = (calls: string[]): typeof fetch => (async (url: string, init?: RequestInit) => {
     calls.push(`${url} ${(init?.headers as Record<string, string>)?.authorization ?? ''}`);

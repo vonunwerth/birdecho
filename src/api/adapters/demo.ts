@@ -1,6 +1,7 @@
 import { Image } from 'react-native';
 import type { StationAdapter } from '../adapter';
-import type { Detection, RecordsPage, Species, Stats } from '../../types/birdweather';
+import { localDay, totalsOf } from '../../lib/day';
+import type { DayPage, Detection, RecordsPage, Species, Stats } from '../../types/birdweather';
 
 /**
  * Demo adapter — serves bundled sample data so the app can be explored with no
@@ -96,6 +97,11 @@ export function createDemoAdapter(): StationAdapter {
       records: detections,
       cursor: undefined,
     }),
+
+    fetchDay: async (day: string): Promise<DayPage> => {
+      const records = detections.filter((d) => localDay(new Date(d.timestamp)) === day);
+      return { records, totals: totalsOf(records) };
+    },
 
     fetchRecord: async (id: string): Promise<Detection> =>
       detections.find((d) => d.id === id) ?? detections[0]!,

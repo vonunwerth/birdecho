@@ -1,4 +1,4 @@
-import type { Detection, RecordsPage, Species, Stats } from '../types/birdweather';
+import type { DayPage, Detection, RecordsPage, Species, Stats } from '../types/birdweather';
 
 /**
  * StationAdapter abstracts the data source so screens are identical
@@ -9,6 +9,8 @@ export interface StationAdapter {
   cacheKey: string;
 
   fetchRecentRecords(cursor?: string): Promise<RecordsPage>;
+  /** One past calendar day (YYYY-MM-DD), newest first. */
+  fetchDay(day: string, cursor?: string): Promise<DayPage>;
   fetchRecord(id: string): Promise<Detection>;
   fetchRecordsForSpecies(speciesId: string, limit?: number): Promise<Detection[]>;
   fetchTopSpecies(limit: number): Promise<Species[]>;

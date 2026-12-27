@@ -1,5 +1,7 @@
 import { apiFetch } from '../lib/apiClient';
-import type { Detection, RecordsPage } from '../types/birdweather';
+import { addDays } from '../lib/day';
+import type { DayPage, Detection, RecordsPage } from '../types/birdweather';
+import { fetchDayTotals } from './stats';
 
 /**
  * BirdWeather REST API (https://app.birdweather.com/api/v1) detection shapes.
@@ -59,6 +61,29 @@ export async function fetchRecentRecords(
   const nextCursor =
     records.length === PAGE_SIZE ? records[records.length - 1]!.id : undefined;
   return { records, cursor: nextCursor };
+}
+
+/** BirdWeather returns at most 100 rows per request. */
+const DAY_PAGE_SIZE = 100;
+
+/**
+ * One day of a station. Plain dates in `from` and `to` are midnights in the station's own timezone, and `to` is
+ * exclusive.
+ */
+export async function fetchDay(stationId: string, day: string, cursor?: string): Promise<DayPage> {
+  const params = new URLSearchParams({ limit: String(DAY_PAGE_SIZE), from: day, to: addDays(day, 1) });
+  if (cursor) params.set('cursor', cursor);
+  const [data, totals] = await Promise.all([
+    apiFetch<{ detections?: BwDetection[] }>(`/stations/${stationId}/detections?${params}`),
+    // The list shows without the totals if they fail.
+    cursor ? undefined : fetchDayTotals(stationId, day).catch(() => undefined),
+  ]);
+  const records = (data.detections ?? []).map(mapBwDetection);
+  return {
+    records,
+    cursor: records.length === DAY_PAGE_SIZE ? records[records.length - 1]!.id : undefined,
+    totals,
+  };
 }
 
 export async function fetchRecord(id: string): Promise<Detection> {

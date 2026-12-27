@@ -1,7 +1,8 @@
 import type { StationAdapter } from '../adapter';
-import type { Detection, Species, Stats } from '../../types/birdweather';
+import type { DayPage, Detection, Species, Stats } from '../../types/birdweather';
 import { getBaseDeployments, getBases } from '../../lib/secureStorage';
 import { fetchStationFeed, resolveDeployment } from '../../lib/remoteFeed';
+import { startOfDay, totalsOf } from '../../lib/day';
 import { t } from '../../i18n';
 
 /** How far back the out-of-reach Species and Stats tabs look on Wildlife Network. */
@@ -36,6 +37,20 @@ export function speciesFrom(records: Detection[], limit: number): Species[] {
     }
   }
   return [...by.values()].sort((a, b) => b.count - a.count || a.commonName.localeCompare(b.commonName)).slice(0, limit);
+}
+
+/** One day out of these detections; throws when they do not cover all of it. */
+export function dayFrom(records: Detection[], day: string, now = Date.now()): DayPage {
+  const start = startOfDay(day).getTime();
+  // The window starts in the middle of a day, and a full answer may have cut off the oldest detections: neither may
+  // pass for a complete day.
+  const oldest =
+    records.length < FALLBACK_LIMIT ? -Infinity : Math.min(...records.map((r) => Date.parse(r.timestamp)));
+  if (start < now - FALLBACK_DAYS * 86_400_000 || start < oldest) throw new Error(`${day} is not covered`);
+  const found = records
+    .filter((r) => dayKey(r.timestamp) === day)
+    .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  return { records: found, totals: totalsOf(found) };
 }
 
 /** Totals over these detections; `fromNetworkDays` tells the screens the numbers cover only that many days. */
@@ -113,6 +128,7 @@ export function withRemoteFallback(local: StationAdapter, baseId: string, f: typ
     ...local,
     cacheKey: local.cacheKey,
     fetchRecentRecords: (cursor) => local.fetchRecentRecords(cursor),
+    fetchDay: (day, cursor) => orRemote(() => local.fetchDay(day, cursor), (r) => dayFrom(r, day)),
     fetchRecord: (id) => local.fetchRecord(id),
     fetchTopSpecies: (limit) => orRemote(() => local.fetchTopSpecies(limit), (r) => speciesFrom(r, limit)),
     fetchStats: () => orRemote(() => local.fetchStats(), (r) => statsFrom(r)),

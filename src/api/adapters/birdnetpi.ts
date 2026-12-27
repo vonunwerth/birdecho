@@ -19,7 +19,7 @@ import { ApiError } from '../../lib/apiClient';
 import { USER_AGENT } from '../../lib/remoteImage';
 import { fetchWithTimeout } from '../../lib/reachability';
 import type { StationAdapter } from '../adapter';
-import type { Detection, RecordsPage, Species, Stats } from '../../types/birdweather';
+import type { DayPage, Detection, RecordsPage, Species, Stats } from '../../types/birdweather';
 import { t } from '../../i18n';
 
 // BirdNET-Pi renders PHP pages, slower than BirdNET-Go's API on a small Pi, so it gets a longer (still bounded) timeout.
@@ -50,7 +50,8 @@ async function bpiGetJson<T>(base: string, path: string): Promise<T> {
   const url = `${base}${path}`;
   let response: Response;
   try {
-    response = await fetchWithTimeout(url, {}, BPI_TIMEOUT_MS);
+    // Caddy lists a folder as JSON only when asked to.
+    response = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, BPI_TIMEOUT_MS);
   } catch {
     throw new Error(t('api.piUnreachable'));
   }
@@ -251,6 +252,29 @@ export function parseOccurrences(html: string): Map<string, number> {
     if (name && !out.has(name)) out.set(name, parseInt(m[3]!.replace(/,/g, ''), 10));
   }
   return out;
+}
+
+// ── Past days ────────────────────────────────────────────────────────────────
+
+/** An entry of a folder listing from BirdNET-Pi's web server (Caddy `file_server browse`). */
+interface ListedFile {
+  name: string;
+  is_dir?: boolean;
+}
+
+/** Folder and file names drop or replace apostrophes ("Annas", "Anna_s"), so names are compared without them. */
+const nameKey = (name: string) => name.replace(/[\s_'’]/g, '').toLowerCase();
+
+const CLIP_RE =
+  /^(.+)-(\d{1,3})-(\d{4}-\d{2}-\d{2})-birdnet-(?:.*-)?(\d{2}:\d{2}:\d{2})\.(?:mp3|wav|flac|ogg|opus|m4a|aac)$/i;
+
+/** Species, confidence, date and time from a recording's name: "Blue_Jay-76-2026-09-28-birdnet-17:14:58.mp3". */
+export function parseClipName(
+  fileName: string,
+): { species: string; confidence: number; date: string; time: string } | null {
+  const m = CLIP_RE.exec(fileName);
+  if (!m) return null;
+  return { species: m[1]!, confidence: Math.min(Number(m[2]) / 100, 1), date: m[3]!, time: m[4]! };
 }
 
 // ── Pagination helper ────────────────────────────────────────────────────────
@@ -527,6 +551,57 @@ export function createBirdNetPiAdapter(hostUrl: string): StationAdapter {
     });
   }
 
+  /** A folder's entries. A folder that does not exist (nothing recorded, or purged) is empty. */
+  async function listFolder(path: string): Promise<ListedFile[]> {
+    try {
+      return (await bpiGetJson<ListedFile[] | null>(base, path)) ?? [];
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return [];
+      throw err;
+    }
+  }
+
+  /**
+   * A past day, or one species of it. BirdNET-Pi's pages list detections only for today, so past days are read from
+   * the names of the saved recordings (/By_Date/<date>/<species>/). The day's species page adds the names as written
+   * and, on Nachtzuster, the scientific names and counts.
+   */
+  async function loadPastDay(day: string, onlySpecies?: string): Promise<{ records: Detection[]; buttons: SpeciesButton[] }> {
+    const [entries, buttons] = await Promise.all([
+      listFolder(`/By_Date/${day}/`),
+      bpiGetHtml(base, `/play.php?date=${day}&sort=occurrences`).then(parseSpeciesButtons, () => []),
+    ]);
+    const known = new Map(buttons.map((b) => [nameKey(b.commonName), b]));
+    const folders = entries
+      .filter((e) => e.is_dir)
+      .map((e) => e.name.replace(/\/$/, ''))
+      .filter((name) => !onlySpecies || nameKey(name) === nameKey(onlySpecies));
+    const perFolder = await mapLimit(folders, 4, async (folder) => {
+      const button = known.get(nameKey(folder));
+      const commonName = button?.commonName ?? folder.replace(/_/g, ' ');
+      const scientificName = button && button.value !== button.commonName ? button.value : '';
+      const path = `/By_Date/${day}/${folder}/`;
+      const found: Detection[] = [];
+      for (const { name } of await listFolder(encodeURI(path))) {
+        const clip = parseClipName(name);
+        if (!clip) continue;
+        found.push({
+          id: `${day}_${clip.time}_${name}`,
+          speciesId: scientificName || commonName,
+          commonName,
+          scientificName,
+          timestamp: `${day}T${clip.time}`,
+          confidence: clip.confidence,
+          soundscapeUrl: `${base}${encodeURI(path + name)}`,
+          imageUrl: undefined,
+        });
+      }
+      return found;
+    });
+    const records = perFolder.flat().sort((a, b) => (a.timestamp < b.timestamp ? 1 : a.timestamp > b.timestamp ? -1 : 0));
+    return { records, buttons };
+  }
+
   return {
     cacheKey: `bnpi:${base}`,
 
@@ -542,10 +617,30 @@ export function createBirdNetPiAdapter(hostUrl: string): StationAdapter {
       };
     },
 
+    // ── One past day ─────────────────────────────────────────────────────────
+    async fetchDay(day: string): Promise<DayPage> {
+      const { records, buttons } = await loadPastDay(day);
+      const saved = new Map<string, number>();
+      for (const r of records) saved.set(r.commonName, (saved.get(r.commonName) ?? 0) + 1);
+      // The station's count includes detections whose recording was purged; without an exact one, count recordings.
+      for (const b of buttons) {
+        if (b.count !== undefined && !b.approximate) saved.set(b.commonName, b.count);
+      }
+      return {
+        records: await withImages(records),
+        totals: { records: [...saved.values()].reduce((n, c) => n + c, 0), species: saved.size },
+      };
+    },
+
     // ── Single detection ─────────────────────────────────────────────────────
     // BirdNET-Pi has no single-record endpoint. The id embeds the time, which
     // the search matches, so this is normally a single one-row request.
     async fetchRecord(id: string): Promise<Detection> {
+      const clip = parseClipName(id.replace(/^\d{4}-\d{2}-\d{2}_\d{2}:\d{2}:\d{2}_/, ''));
+      if (clip && clip.date !== ymd(new Date())) {
+        const hit = (await loadPastDay(clip.date, clip.species)).records.find((d) => d.id === id);
+        if (hit) return (await withImages([hit]))[0]!;
+      }
       const time = id.match(/_(\d{2}:\d{2}:\d{2})_/)?.[1];
       if (time) {
         try {

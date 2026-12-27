@@ -14,11 +14,12 @@
 
 import { formatLocale } from '../i18n';
 
-type Style = 'time' | 'dateTime';
+type Style = 'time' | 'dateTime' | 'weekday';
 
 const STYLES: Record<Style, Intl.DateTimeFormatOptions> = {
   time: { hour: '2-digit', minute: '2-digit' },
   dateTime: { dateStyle: 'medium', timeStyle: 'short' },
+  weekday: { weekday: 'long' },
 };
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -54,4 +55,10 @@ export function formatTime(timestamp: string, timezone?: string): string {
 /** "Apr 27, 2026, 2:34 PM" — used in the sighting detail screen */
 export function formatDateTime(timestamp: string, timezone?: string): string {
   return format('dateTime', timestamp, timezone);
+}
+
+/** "Thursday, 24.12.2026" for a calendar day given as YYYY-MM-DD — used in the feed header */
+export function formatDay(day: string): string {
+  const [y, m, d] = day.split('-');
+  return `${format('weekday', `${day}T00:00:00Z`, 'UTC')}, ${d}.${m}.${y}`;
 }

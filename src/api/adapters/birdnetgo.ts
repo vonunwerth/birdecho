@@ -10,7 +10,8 @@
 import { ApiError } from '../../lib/apiClient';
 import { fetchWithTimeout } from '../../lib/reachability';
 import type { StationAdapter } from '../adapter';
-import type { Detection, RecordsPage, Species, Stats } from '../../types/birdweather';
+import { addDays, localDay, startOfDay, totalsOf } from '../../lib/day';
+import type { DayPage, Detection, RecordsPage, Species, Stats } from '../../types/birdweather';
 import { t } from '../../i18n';
 
 // ── BirdNET-Go DTO types ────────────────────────────────────────────────────
@@ -130,6 +131,47 @@ export async function countDetectionsSince(base: string, since: Date, maxPages =
   return count;
 }
 
+/** Minutes the station's clock is ahead of the phone's, from a timestamp's UTC offset; 0 when it carries none. */
+function clockDifference(timestamp: string): number {
+  const m = /(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(timestamp);
+  if (!m) return 0;
+  const station = m[1] ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+  return station + new Date(timestamp).getTimezoneOffset();
+}
+
+const DAY_PAGE_SIZE = 250;
+
+/**
+ * All detections of one day on the phone's calendar, like today's count. BirdNET-Go filters by its own calendar, so
+ * on a station set to another timezone the dates it is asked for are shifted and may be two.
+ */
+async function fetchWholeDay(base: string, day: string, maxPages = 40): Promise<DayPage> {
+  const start = startOfDay(day).getTime();
+  const end = startOfDay(addDays(day, 1)).getTime();
+  const newest = (await bngFetch<BngPaginated>(base, `/detections?limit=1&offset=0&order=desc`)).data?.[0];
+  if (!newest) return { records: [], totals: { records: 0, species: 0 } };
+  const shift = clockDifference(newest.timestamp) * 60_000;
+  const range = `start_date=${localDay(new Date(start + shift))}&end_date=${localDay(new Date(end - 1 + shift))}`;
+
+  const records: Detection[] = [];
+  let complete = false;
+  for (let page = 0, offset = 0; page < maxPages && !complete; page++) {
+    const data = await bngFetch<BngPaginated>(
+      base,
+      `/detections?${range}&sortBy=date_desc&limit=${DAY_PAGE_SIZE}&offset=${offset}`,
+    );
+    const rows = data.data ?? [];
+    for (const d of rows) {
+      const at = Date.parse(d.timestamp);
+      if (at >= start && at < end) records.push(mapDetection(d, base));
+    }
+    offset += rows.length;
+    // A server that ignores the dates starts at the newest detection: stop once past the day.
+    complete = rows.length === 0 || offset >= data.total || Date.parse(rows[rows.length - 1]!.timestamp) < start;
+  }
+  return { records, totals: complete ? totalsOf(records) : undefined };
+}
+
 function localMidnight(now = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
@@ -174,6 +216,8 @@ export function createBirdNetGoAdapter(hostUrl: string): StationAdapter {
         cursor: nextOffset < data.total ? String(nextOffset) : undefined,
       };
     },
+
+    fetchDay: (day: string) => fetchWholeDay(base, day),
 
     async fetchRecord(id: string): Promise<Detection> {
       const data = await bngFetch<BngDetection>(base, `/detections/${id}`);

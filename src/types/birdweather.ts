@@ -26,6 +26,17 @@ export interface RecordsPage {
   cursor?: string;
 }
 
+export interface DayTotals {
+  records: number;
+  species: number;
+}
+
+/** Detections of one calendar day, newest first. */
+export interface DayPage extends RecordsPage {
+  /** The whole day's totals. Missing when the source could not tell them. */
+  totals?: DayTotals;
+}
+
 export interface Stats {
   totalRecords: number;
   uniqueSpecies: number;

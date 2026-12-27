@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Feed: arrows in the header card show earlier days, with that day's detections, species and latest bird. BirdNET-Pi keeps earlier days only as recordings, so days whose recordings were deleted are empty there.
+
+### Changed
+- The app is now called BirdEcho NG and has its own app id, so it installs next to BirdEcho instead of updating it.
+
 ## [0.26.1] - 2026-12-25
 
 ### Added

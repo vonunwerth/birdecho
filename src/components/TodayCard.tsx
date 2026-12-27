@@ -1,14 +1,47 @@
-import { View, Text } from 'react-native';
+import { Pressable, View, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useApiAdapter } from '../hooks/useApiAdapter';
 import { useStationStore } from '../stores/stationStore';
 import { formatLocale, t } from '../i18n';
-import { formatTime } from '../lib/formatDate';
-import type { Detection } from '../types/birdweather';
+import { formatDay, formatTime } from '../lib/formatDate';
+import type { DayTotals, Detection } from '../types/birdweather';
 import { useLanguage } from '../stores/languageStore';
 
-/** Feed header: today's totals from the station's stats plus the latest detection. */
-export default function TodayCard({ latest, timezone }: { latest?: Detection; timezone?: string }) {
+interface Props {
+  latest?: Detection;
+  timezone?: string;
+  /** The past day being shown (YYYY-MM-DD); null for today. */
+  day: string | null;
+  /** The past day's totals, once known. */
+  dayTotals?: DayTotals;
+  onPrevious: () => void;
+  onNext: () => void;
+}
+
+function DayButton({ label, icon, disabled, onPress }: {
+  label: string;
+  icon: 'chevron-back' | 'chevron-forward';
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={onPress}
+      className={`h-9 w-9 items-center justify-center rounded-full bg-green-800 active:opacity-75 ${disabled ? 'opacity-30' : ''}`}
+    >
+      <Ionicons name={icon} size={20} color="#ffffff" />
+    </Pressable>
+  );
+}
+
+/** Feed header: totals and latest detection of today or of a past day, with arrows to change the day. */
+export default function TodayCard({ latest, timezone, day, dayTotals, onPrevious, onNext }: Props) {
   useLanguage();
   const adapter = useApiAdapter();
   const isConnected = useStationStore((s) => s.isConnected);
@@ -19,22 +52,39 @@ export default function TodayCard({ latest, timezone }: { latest?: Detection; ti
     enabled: !!adapter && isConnected,
   });
 
+  const detections = day ? dayTotals?.records : stats?.recordsToday;
+  const species = day ? dayTotals?.species : stats?.uniqueSpecies;
+
   return (
     <View className="mx-4 mt-2 mb-3 rounded-3xl bg-green-900 px-5 py-5">
-      <Text className="text-[11px] font-bold uppercase tracking-widest text-gold-400">{t('common.today')}</Text>
+      <View className="flex-row items-center justify-between gap-2">
+        <DayButton label={t('today.previousDay')} icon="chevron-back" onPress={onPrevious} />
+        <Text
+          className="flex-1 text-center text-[13px] font-bold uppercase tracking-widest text-gold-400"
+          numberOfLines={1}
+          accessibilityLiveRegion="polite"
+        >
+          {day ? formatDay(day) : t('common.today')}
+        </Text>
+        <DayButton label={t('today.nextDay')} icon="chevron-forward" disabled={!day} onPress={onNext} />
+      </View>
       <View className="mt-2 flex-row items-end gap-6">
         <View>
           <Text className="text-4xl font-bold text-white">
-            {stats ? stats.recordsToday.toLocaleString(formatLocale()) : '–'}
+            {detections?.toLocaleString(formatLocale()) ?? '–'}
           </Text>
           <Text className="text-xs text-green-200">{t('today.detections')}</Text>
         </View>
         <View>
           <Text className="text-4xl font-bold text-white">
-            {stats ? stats.uniqueSpecies.toLocaleString(formatLocale()) : '–'}
+            {species?.toLocaleString(formatLocale()) ?? '–'}
           </Text>
           <Text className="text-xs text-green-200">
-            {stats?.fromNetworkDays ? t('today.speciesDays', { days: stats.fromNetworkDays }) : t('today.speciesAll')}
+            {day
+              ? t('today.speciesDay')
+              : stats?.fromNetworkDays
+                ? t('today.speciesDays', { days: stats.fromNetworkDays })
+                : t('today.speciesAll')}
           </Text>
         </View>
       </View>
