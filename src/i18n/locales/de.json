@@ -607,6 +607,12 @@
     "never": "Noch nichts empfangen. Nach dem Ausführen des Befehls kommt die erste Meldung innerhalb weniger Minuten an.",
     "checking": "Station wird geprüft …"
   },
+  "dayChart": {
+    "title": "Erkennungen nach Stunde",
+    "hour": "Uhrzeit",
+    "all": "Alle {count} Arten anzeigen",
+    "less": "Weniger anzeigen"
+  },
   "today": {
     "previousDay": "Vorheriger Tag",
     "nextDay": "Nächster Tag",

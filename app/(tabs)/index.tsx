@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { FlashList } from '@shopify/flash-list';
 import { requestWidgetUpdate } from 'react-native-android-widget';
 import RecordCard, { RECORD_CARD_HEIGHT } from '../../src/components/RecordCard';
+import DayChart from '../../src/components/DayChart';
 import TodayCard from '../../src/components/TodayCard';
 import ErrorState from '../../src/components/ErrorState';
 import UpdateBanner from '../../src/components/UpdateBanner';
@@ -17,7 +18,8 @@ import { useApiAdapter } from '../../src/hooks/useApiAdapter';
 import { useRemoteFeed } from '../../src/hooks/useRemoteFeed';
 import { usePhoneNetwork } from '../../src/hooks/usePhoneNetwork';
 import { feedSources, stationReach } from '../../src/lib/reachability';
-import { addDays, todayIn, totalsOf } from '../../src/lib/day';
+import { addDays, clockIn, todayIn, totalsOf } from '../../src/lib/day';
+import { countToday } from '../../src/lib/dayChart';
 import { mergeFeed } from '../../src/lib/remoteFeed';
 import { scheduleLocalNotification } from '../../src/lib/notifications';
 import { saveWidgetData, WIDGET_NAME } from '../../src/widgetTaskHandler';
@@ -25,6 +27,10 @@ import { BirdStationWidget } from '../../src/widgets/BirdStationWidget';
 import type { Detection } from '../../src/types/birdweather';
 import { t } from '../../src/i18n';
 import { useLanguage } from '../../src/stores/languageStore';
+
+/** The day's chart sits between that day's detections and older ones, as an item of the list. */
+const CHART = 'chart';
+type FeedItem = Detection | typeof CHART;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -139,6 +145,19 @@ export default function FeedScreen() {
     dayQuery.data?.pages[0]?.totals ??
     (dayQuery.data && !dayQuery.hasNextPage && dayQuery.data.pages[0]?.records.length === 0 ? totalsOf([]) : undefined);
   const shown = day ? dayRecords : records;
+  // The chart needs the whole day, so it appears once all of the day's detections are loaded.
+  const chartAt = useMemo(
+    () =>
+      day
+        ? dayQuery.hasNextPage ? undefined : dayRecords.length
+        : countToday(records, today, clockIn(stationTimezone), !unreachable && hasNextPage),
+    [day, dayQuery.hasNextPage, dayRecords, records, today, stationTimezone, unreachable, hasNextPage],
+  );
+  const chartRecords = useMemo(() => shown.slice(0, chartAt ?? 0), [shown, chartAt]);
+  const items = useMemo<FeedItem[]>(
+    () => (chartAt ? [...shown.slice(0, chartAt), CHART, ...shown.slice(chartAt)] : shown),
+    [shown, chartAt],
+  );
 
   // ─── Favourites local notifications ─────────────────────────────────────
   useEffect(() => {
@@ -219,6 +238,11 @@ export default function FeedScreen() {
   // would silence a legit ESLint warning, so include it explicitly.
   }, [records, stationName]);
 
+  // The list keeps its place when detections arrive on top, which is right while reading further down. At the top it
+  // would push the header with the day arrows out of view.
+  const [atTop, setAtTop] = useState(true);
+  useEffect(() => setAtTop(true), [day, adapter?.cacheKey]);
+
   const refetchDay = dayQuery.refetch;
   const onRefresh = useCallback(() => {
     if (day) {
@@ -294,11 +318,21 @@ export default function FeedScreen() {
         </View>
       ) : null}
       <FlashList
-        // A new list per day: otherwise it keeps an old item in place and scrolls the header out of view.
-        key={day ?? 'today'}
-        data={shown}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <RecordCard record={item} timezone={stationTimezone} />}
+        // A new list per station and day: otherwise it keeps an old item in place and scrolls the header out of view.
+        key={`${adapter?.cacheKey} ${day ?? 'today'}`}
+        data={items}
+        onScroll={(e) => setAtTop(e.nativeEvent.contentOffset.y < 120)}
+        scrollEventThrottle={64}
+        maintainVisibleContentPosition={{ disabled: atTop }}
+        keyExtractor={(item) => (item === CHART ? CHART : item.id)}
+        getItemType={(item) => (item === CHART ? CHART : 'record')}
+        renderItem={({ item }) =>
+          item === CHART ? (
+            <DayChart records={chartRecords} timezone={stationTimezone} isToday={!day} />
+          ) : (
+            <RecordCard record={item} timezone={stationTimezone} />
+          )
+        }
         overrideItemLayout={(_layout, _item, _index) => ({ size: RECORD_CARD_HEIGHT })}
         ListHeaderComponent={
           <TodayCard

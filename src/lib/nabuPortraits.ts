@@ -391,4 +391,4 @@ export const NABU_PORTRAITS: Readonly<Record<string, string>> = {
 };
 
 /** The app version this list was made for; each release makes it again. */
-export const NABU_LIST_VERSION = '0.26.2';
+export const NABU_LIST_VERSION = '0.26.3';

@@ -607,6 +607,12 @@
     "never": "Not heard from yet. After you run the command, the first report arrives within a few minutes.",
     "checking": "Checking the station..."
   },
+  "dayChart": {
+    "title": "Detections by hour",
+    "hour": "Hour of day",
+    "all": "Show all {count} species",
+    "less": "Show less"
+  },
   "today": {
     "previousDay": "Previous day",
     "nextDay": "Next day",

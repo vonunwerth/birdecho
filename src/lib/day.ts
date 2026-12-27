@@ -44,3 +44,27 @@ export function startOfDay(day: string): Date {
 export function totalsOf(records: Detection[]): DayTotals {
   return { records: records.length, species: new Set(records.map((r) => r.scientificName || r.commonName)).size };
 }
+
+/** The calendar day and hour of a timestamp; null when it cannot be read. */
+export type Clock = (timestamp: string) => { day: string; hour: number } | null;
+
+/** A clock in the station's timezone, or the phone's when that is missing or unknown. */
+export function clockIn(timezone?: string): Clock {
+  let format: Intl.DateTimeFormat | undefined;
+  if (timezone) {
+    try {
+      format = new Intl.DateTimeFormat('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', timeZone: timezone,
+      });
+    } catch {
+      // Intl throws for an unrecognised timezone.
+    }
+  }
+  return (timestamp) => {
+    const at = new Date(timestamp);
+    if (Number.isNaN(at.getTime())) return null;
+    // "12/27/2026, 09"; some engines print midnight as 24.
+    const m = format && /(\d+)\/(\d+)\/(\d+)\D+(\d+)/.exec(format.format(at));
+    return m ? { day: `${m[3]}-${m[1]}-${m[2]}`, hour: Number(m[4]) % 24 } : { day: localDay(at), hour: at.getHours() };
+  };
+}
