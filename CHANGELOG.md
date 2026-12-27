@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Android: the APK is much smaller. It no longer contains code for x86 devices (mostly emulators), and native code is stored compressed.
+
 ## [0.26.3] - 2026-12-27
 
 ### Added
